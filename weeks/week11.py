@@ -2059,11 +2059,15 @@ def _sched_hooks():
         ("LOOK", "Son isteğe kadar git ve dön.", "Go to the last request, then reverse."),
         ("C-LOOK", "Son isteğe git, ilk bekleyene sar.", "Go to the last request, wrap to the first waiting one."),
     ]
+    def _line(tr, en):
+        if en_only():
+            return en
+        return (f"{tr}<br><span style='color:#94A3B8;font-style:italic'>{en}</span>")
+
     cards = "".join(
         f"<div style='border:1px solid #CBD5E1;border-radius:10px;padding:8px 10px;"
         f"background:#F8FAFC'><div style='font-weight:800;color:{ACCENT};font-size:.84rem'>{k}</div>"
-        f"<div style='font-size:.85rem;color:#334155'>{tr}"
-        f"<br><span style='color:#94A3B8;font-style:italic'>{en}</span></div></div>"
+        f"<div style='font-size:.85rem;color:#334155'>{_line(tr, en)}</div></div>"
         for k, tr, en in hooks)
     return ("<div style='display:grid;grid-template-columns:repeat(3,1fr);gap:8px;"
             f"margin:6px 0 10px 0'>{cards}</div>")
