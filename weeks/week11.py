@@ -496,6 +496,14 @@ def demo_access(key="w11_access"):
                 f"Different from video 1 ({rpm:,} RPM · {seek:.1f} ms seek · {spt:,} sectors/track · "
                 f"{blk} KB · {n} blocks) — so the numbers differ from the clip. Choose 7 200 RPM · "
                 f"9 ms · 1 000 · 4 KB · 16 to return to the reference.").replace(",", " "))
+        r16 = access_times(**ACCESS_REF)["rnd"]
+        st.info(L(
+            f"📌 Video 1 notu: anlatımda dağınık 16 blok için bir yerde \"212 ms\", bir yerde "
+            f"\"211 ms\" denir. Doğru değer 16 × 13.24 = {r16:.1f} ms, yani yuvarlanınca "
+            f"{r16:.0f} ms'dir.",
+            f"📌 Note on video 1: the narration says \"212 ms\" in one place and \"211 ms\" in "
+            f"another for the 16 scattered blocks. The exact value is 16 × 13.24 = {r16:.1f} ms, "
+            f"i.e. {r16:.0f} ms when rounded."))
 
 
 # ------------------------------------------------------------------ 2 scheduling
