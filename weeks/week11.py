@@ -1689,6 +1689,16 @@ def demo_raid_levels(key="w11_raidlv"):
         f"it goes to one mirror pair (2). RAID 5 reads old data + old parity and writes new data + "
         f"new parity (2 + 2 = 4). RAID 6 has two parities, so 3 + 3 = 6. The penalty does not "
         f"depend on the disk count (except RAID 1)."))
+    v5, v1 = raid_numbers("5", 3, size)[0], raid_numbers("1", 2, size)[0]
+    st.caption(L(
+        f"Video 4 ile karşılaştırma: video RAID 1'i 2 diskle anlatır (1 ÷ 2 = %{v1['pct']:.0f}, 1 disk "
+        f"kaybına dayanır) ve RAID 5'i 3 diskle (2 ÷ 3 = %{v5['pct']:.0f}). Aynı sayıları görmek için "
+        f"disk sayısını RAID 1'de 2'ye, RAID 5'te 3'e getirin. RAID 1'de n disk seçerseniz tüm "
+        f"diskler aynı veriyi tuttuğu için kapasite 1 ÷ n olur.",
+        f"Compared with video 4: the clip shows RAID 1 with 2 disks (1 ÷ 2 = {v1['pct']:.0f} %, survives "
+        f"one failure) and RAID 5 with 3 disks (2 ÷ 3 = {v5['pct']:.0f} %). Set the disk count to 2 for "
+        f"RAID 1 or 3 for RAID 5 to see the same numbers. With n disks in RAID 1 every disk holds the "
+        f"same data, so the capacity is 1 ÷ n."))
 
 
 def demo_raid_all(key="w11_raid"):

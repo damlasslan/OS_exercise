@@ -428,3 +428,9 @@ def test_every_slide_renders_and_english_stays_english(lang):
             assert not leaks, (i, sorted(set(leaks)))
         if i < len(w.SLIDES) - 1:
             at.button(key="w11_next").click().run()
+
+
+def test_raid_page_points_to_the_video_4_numbers():
+    at = app("English")
+    out = text(at)
+    assert "RAID 1 with 2 disks (1 ÷ 2 = 50 %" in out and "RAID 5 with 3 disks (2 ÷ 3 = 67 %)" in out
