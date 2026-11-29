@@ -2304,6 +2304,70 @@ def _raid_groups():
             f"margin:4px 0 10px 0'>{cards}</div>")
 
 
+def _wl_bars():
+    def panel(title, sub, values, accent):
+        rows = []
+        for i, v in enumerate(values):
+            pct = v / 3000
+            col = RED if pct > 0.66 else (AMBER if pct > 0.33 else GREEN)
+            rows.append(
+                f"<div style='margin:3px 0'><div style='display:flex;justify-content:space-between;"
+                f"font-size:.76rem;color:#334155'><span>Block {i}</span>"
+                f"<span style='color:{col};font-weight:700'>{v} / 3000 · %{pct * 100:.0f}</span></div>"
+                f"<div style='height:10px;background:#EEF2F7;border-radius:6px'>"
+                f"<div style='width:{max(2, pct * 100):.1f}%;background:{col};height:10px;"
+                f"border-radius:6px'></div></div></div>")
+        return (f"<div style='border:1px solid #CBD5E1;border-radius:12px;padding:8px 10px;"
+                f"background:#F8FAFC'><div style='font-weight:800;color:{accent};font-size:.84rem'>"
+                f"{title}</div><div style='font-size:.74rem;color:{MUTED};margin-bottom:5px'>"
+                f"{sub}</div>{''.join(rows)}</div>")
+
+    left = panel(L("Wear leveling olmadan", "Without wear levelling"),
+                 L("Aynı 3 000 silme işlemi", "The same 3 000 erases"),
+                 [2700, 200, 80, 20], RED)
+    right = panel(L("Wear leveling ile", "With wear levelling"),
+                  L("Aynı 3 000 silme işlemi", "The same 3 000 erases"),
+                  [750, 750, 750, 750], GREEN)
+    return (f"<div style='display:grid;grid-template-columns:repeat(2,1fr);gap:10px;"
+            f"margin:6px 0 6px 0'>{left}{right}</div>"
+            f"<div style='font-size:.76rem;color:{MUTED};margin-bottom:10px'>"
+            f"{L('Basitleştirilmiş ideal dağılım; gerçek değerler kullanıma göre değişir.', 'Simplified ideal distribution; real numbers depend on the workload.')}"
+            f"</div>")
+
+
+def _tbl_wl_types():
+    rows = [
+        [("Dynamic wear levelling", "Dynamic wear levelling"),
+         ("Yeni yazmaları daha az aşınmış uygun bloklara yönlendirir",
+          "Sends new writes to the least-worn suitable block")],
+        [("Static wear levelling", "Static wear levelling"),
+         ("Uzun süredir değişmeyen verileri de gerektiğinde taşır; aşınmayı daha dengeli dağıtır",
+          "Also moves long-unchanged data when needed, spreading wear more evenly")],
+    ]
+    return _tbl([L("Yöntem", "Method"), L("Nasıl çalışır", "What it does")], rows,
+                widths=("28%", "72%"))
+
+
+def _wl_compare():
+    cards = [
+        ("Garbage collection", "Boş alanı yönetir — ölü sayfaların alanını geri kazanır.",
+         "Manages free space — reclaims the pages that are dead."),
+        ("Wear levelling", "Fiziksel ömrü yönetir — aşınmayı bloklara dağıtır.",
+         "Manages physical endurance — spreads the wear across blocks."),
+    ]
+    html = "".join(
+        f"<div style='border:1px solid #CBD5E1;border-left:4px solid {c};border-radius:10px;"
+        f"padding:8px 10px;background:#F8FAFC'><div style='font-weight:800;color:{c};"
+        f"font-size:.84rem'>{name}</div>"
+        f"<div style='font-size:.8rem;color:#334155'>{en if en_only() else tr}</div>"
+        + ("" if en_only() else
+           f"<div style='font-size:.78rem;color:#94A3B8;font-style:italic'>{en}</div>")
+        + "</div>"
+        for (name, tr, en), c in zip(cards, (ACCENT, PURPLE)))
+    return (f"<div style='display:grid;grid-template-columns:repeat(2,1fr);gap:10px;"
+            f"margin:4px 0 8px 0'>{html}</div>")
+
+
 SLIDES = [
     slide("WEEK 11 · DEPOLAMA / STORAGE",
           "Aynı dosya, aynı disk, iki farklı süre",
@@ -2469,6 +2533,27 @@ SLIDES = [
                "Silme işlemi yalnızca blok düzeyinde yapılabilir; sayfa silme diye bir işlem yoktur.",
                "Why can a single page not be erased and rewritten?",
                "Erase only exists at block granularity; there is no page erase.")]),
+    slide("FLASH · WEAR LEVELING",
+          "Aşınmayı engellemez, dağıtır",
+          "It does not prevent wear — it spreads it",
+          "<p>NAND hücreleri sınırlı sayıda <b>program/erase</b> döngüsüne dayanır. Aynı fiziksel "
+          "blok sürekli kullanılırsa diğerleri sağlamken o blok erkenden ömrünü doldurur. "
+          "Wear leveling, yeni yazmaları ve silmeleri daha az aşınmış bloklara yönlendirir. OS "
+          "mantıksal adrese yazmaya devam eder; hangi fiziksel bloğa gidileceğine <b>FTL</b> karar "
+          "verir ve OS bunu bilmek zorunda değildir. Mekanizma SSD'nin kendi firmware'indedir.</p>",
+          "<p>NAND cells take a limited number of <b>program/erase</b> cycles. If one physical "
+          "block is always used, it wears out while the others are still healthy. Wear levelling "
+          "sends new writes and erases to less-worn blocks. The OS keeps writing to the same "
+          "logical address; the <b>FTL</b> decides which physical block is used, and the OS never "
+          "needs to know. The mechanism lives in the SSD firmware.</p>",
+          terms=["FTL", "Garbage collection"],
+          tables=[_wl_bars, _tbl_wl_types, _wl_compare],
+          qa=[("Wear leveling aşınmayı önler mi?",
+               "Hayır, dağıtır. Toplam yazma miktarı azalmaz; yalnızca bloklara eşit yayılır, "
+               "böylece SSD'nin ömrü uzar.",
+               "Does wear levelling prevent wear?",
+               "No, it spreads it. The total number of writes does not fall; it is spread evenly "
+               "across blocks, which extends the drive's life.")]),
     slide("İKİ ANLAMDA SAYFA / TWO PAGES",
           "Sanal bellek sayfası ≠ flash sayfası",
           "A virtual-memory page is not a flash page",
