@@ -1717,6 +1717,132 @@ def demo_raid_all(key="w11_raid"):
     demo_raid(f"{key}_bits")
 
 
+def demo_flash_steps(key="w11_fsteps"):
+    """Out-of-place write -> FTL -> invalid pages -> GC, one step at a time."""
+    steps = [
+        dict(
+            pages=[("A=10", "valid"), ("", "free"), ("", "free"), ("", "free"),
+                   ("", "free"), ("", "free"), ("", "free"), ("", "free")],
+            ftl={100: 0}, host=1, writes=1, erases=0,
+            tr="1 · İlk yazma: A = 10, boş bir sayfaya yazılır.",
+            en="1 · First write: A = 10 goes into a free page.",
+            note_tr="Tek sayfa kullanıldı. FTL, mantıksal adres 100'ü fiziksel sayfa 0'a eşledi.",
+            note_en="One page used. The FTL maps logical address 100 to physical page 0."),
+        dict(
+            pages=[("A=10", "invalid"), ("A=20", "valid"), ("", "free"), ("", "free"),
+                   ("", "free"), ("", "free"), ("", "free"), ("", "free")],
+            ftl={100: 1}, host=2, writes=2, erases=0,
+            tr="2 · Güncelleme: A = 20, sayfa 0'ın üzerine yazılamaz.",
+            en="2 · Update: A = 20 cannot be written over page 0.",
+            note_tr="SSD yeni değeri boş sayfa 1'e yazdı, FTL'yi güncelledi, sayfa 0'ı invalid "
+                    "işaretledi. Eski veri fiziksel olarak hâlâ orada.",
+            note_en="The SSD wrote to free page 1, updated the FTL and marked page 0 invalid. "
+                    "The old data is still physically there."),
+        dict(
+            pages=[("A=10", "invalid"), ("A=20", "invalid"), ("A=30", "valid"), ("", "free"),
+                   ("", "free"), ("", "free"), ("", "free"), ("", "free")],
+            ftl={100: 2}, host=3, writes=3, erases=0,
+            tr="3 · Tekrar güncelleme: A = 30 → sayfa 2, sayfa 1 invalid.",
+            en="3 · Update again: A = 30 → page 2, page 1 becomes invalid.",
+            note_tr="Her güncelleme bir sayfa daha tüketiyor. Blok dolana kadar sorun görünmez.",
+            note_en="Every update consumes another page. Nothing looks wrong until the block fills."),
+        dict(
+            pages=[("A=10", "invalid"), ("A=20", "invalid"), ("A=30", "invalid"),
+                   ("A=40", "valid"), ("", "free"), ("", "free"), ("", "free"), ("", "free")],
+            ftl={100: 3}, host=4, writes=4, erases=0,
+            tr="4 · Blok doldu: yalnızca bir sayfa canlı, yedi sayfa ölü.",
+            en="4 · The block is full: one live page, seven dead ones.",
+            note_tr="Artık yerinde yazma imkânsız: yeni veri için boş sayfa yok, silmek için "
+                    "canlı veriyi taşımak gerek.",
+            note_en="In-place writing is now impossible: no free page, and erasing would destroy "
+                    "the live page."),
+        dict(
+            pages=[("A=40", "valid"), ("", "free"), ("", "free"), ("", "free"),
+                   ("", "free"), ("", "free"), ("", "free"), ("", "free")],
+            ftl={100: 0}, host=4, writes=5, erases=1,
+            tr="5 · Garbage collection: canlı sayfa yeni bloğa kopyalanır, FTL güncellenir.",
+            en="5 · Garbage collection: the live page is copied to a fresh block, FTL updated.",
+            note_tr="Kopyalama host'un istemediği bir yazmadır — write amplification tam buradan doğar.",
+            note_en="The copy is a write the host never asked for — that is write amplification."),
+        dict(
+            pages=[("", "erased"), ("", "erased"), ("", "erased"), ("", "erased"),
+                   ("", "erased"), ("", "erased"), ("", "erased"), ("", "erased")],
+            ftl={100: 0}, host=4, writes=5, erases=1,
+            tr="6 · Eski blok silinir (erase): sektörler yeniden kullanılabilir.",
+            en="6 · The old block is erased: those pages can be reused.",
+            note_tr="Silme blok düzeyindedir ve yaklaşık 2 ms sürer; tek sayfa silinemez. "
+                    "Aşınmayı dengelemek için wear leveling, boş alanı bilmek için TRIM gerekir.",
+            note_en="Erase works on whole blocks (~2 ms); a single page cannot be erased. "
+                    "Wear levelling balances the wear, TRIM tells the device what is free."),
+    ]
+    st.session_state.setdefault(f"{key}_i", 0)
+    i = min(st.session_state[f"{key}_i"], len(steps) - 1)
+    s = steps[i]
+
+    cells = []
+    for n, (label, state) in enumerate(s["pages"]):
+        bg = {"valid": "#2563EB", "invalid": "#E8A0AC", "free": "#FFFFFF",
+              "erased": "#DFE7F2"}[state]
+        fg = "#FFFFFF" if state == "valid" else ("#7F1D1D" if state == "invalid" else "#94A3B8")
+        cells.append(
+            f"<div style='height:52px;border-radius:8px;background:{bg};"
+            f"border:1px solid #CBD5E1;display:flex;flex-direction:column;"
+            f"align-items:center;justify-content:center;color:{fg};font-size:.8rem'>"
+            f"<b>P{n}</b>{label}</div>")
+    st.markdown("<div style='display:grid;grid-template-columns:repeat(4,1fr);gap:8px;"
+                "max-width:560px'>" + "".join(cells) + "</div>", unsafe_allow_html=True)
+
+    lba, page = next(iter(s["ftl"].items()))
+    st.markdown(
+        f"<div style='margin-top:8px;font-family:Consolas,monospace;font-size:.9rem;"
+        f"color:#334155'>FTL · LBA {lba} → P{page}</div>", unsafe_allow_html=True)
+
+    st.markdown(f"**{s['tr'] if not en_only() else s['en']}**")
+    st.markdown(f"<div style='color:{MUTED};font-size:.9rem'>{note(s['note_tr'], s['note_en'])}</div>",
+                unsafe_allow_html=True)
+
+    c1, c2, c3, _ = st.columns([1, 1, 1, 3])
+    if c1.button("◀ " + L("Geri", "Back"), key=f"{key}_prev", disabled=i == 0, width="stretch"):
+        st.session_state[f"{key}_i"] = i - 1
+        st.rerun()
+    if c2.button(L("İleri", "Next") + " ▶", key=f"{key}_next", disabled=i == len(steps) - 1,
+                 width="stretch"):
+        st.session_state[f"{key}_i"] = i + 1
+        st.rerun()
+    if c3.button(L("Baştan", "Restart"), key=f"{key}_reset", width="stretch"):
+        st.session_state[f"{key}_i"] = 0
+        st.rerun()
+
+    m = st.columns(4)
+    m[0].metric(L("Host yazması", "Host writes"), s["host"])
+    m[1].metric(L("Flash sayfa yazması", "Flash page writes"), s["writes"])
+    m[2].metric(L("Erase", "Erases"), s["erases"])
+    m[3].metric(L("Adım", "Step"), f"{i + 1} / {len(steps)}")
+
+    with st.expander(L("Problem → çözüm zinciri", "Problem → solution chain"), expanded=False):
+        rows = [
+            ("Sayfanın üzerine doğrudan yazamıyorum", "The page cannot be overwritten in place",
+             "Out-of-place write", "Out-of-place write"),
+            ("Verinin fiziksel adresi sürekli değişiyor", "The physical address keeps changing",
+             "FTL", "FTL"),
+            ("Geçersiz sayfalar birikiyor", "Invalid pages pile up",
+             "Garbage collection", "Garbage collection"),
+            ("Bazı bloklar daha hızlı aşınıyor", "Some blocks wear out faster",
+             "Wear levelling", "Wear levelling"),
+            ("SSD, OS'nin artık kullanmadığı alanı bilmiyor", "The SSD cannot see freed space",
+             "TRIM", "TRIM"),
+        ]
+        html = "".join(
+            f"<tr><td style='padding:5px 8px;font-size:.86rem'>{a if not en_only() else b}</td>"
+            f"<td style='padding:5px 8px;font-weight:700;font-size:.86rem'>{c if not en_only() else d}</td></tr>"
+            for a, b, c, d in rows)
+        st.markdown("<table style='width:100%;border-collapse:collapse'>"
+                    f"<tr><th style='text-align:left;padding:4px 8px;font-size:.76rem;color:{MUTED}'>"
+                    f"{L('problem', 'problem')}</th>"
+                    f"<th style='text-align:left;padding:4px 8px;font-size:.76rem;color:{MUTED}'>"
+                    f"{L('çözüm', 'solution')}</th></tr>{html}</table>", unsafe_allow_html=True)
+
+
 # ------------------------------------------------------------------ slides
 def slide(k, t_tr, t_en, b_tr, b_en, **kw):
     d = dict(kicker=k, title_tr=t_tr, title_en=t_en, body_tr=b_tr, body_en=b_en)
@@ -1823,6 +1949,49 @@ SLIDES = [
           "<p>GC copies live pages out, then erases the block. At 50 % utilisation each host page "
           "becomes two flash pages: <b>WA = 1/(1−u) = 2</b>. TRIM lets GC skip dead data.</p>",
           demo="flash", video="v3"),
+    slide("FLASH · NEDEN BÖYLE? / WHY",
+          "Güncelleme = yeni sayfa + FTL + invalid",
+          "An update = a new page + FTL + an invalid page",
+          "<p>SSD bir sayfayı güncellerken onu silmez: yeni değeri <b>boş</b> bir sayfaya yazar, "
+          "FTL'deki adresi değiştirir ve eski sayfayı <b>invalid</b> işaretler. Sayfa düzeyinde "
+          "okuma/yazma, blok düzeyinde silme olduğu için başka yol yoktur. Adımları ilerletin: "
+          "dört güncellemeden sonra blokta tek canlı sayfa kalır, gerisi ölüdür.</p>",
+          "<p>Updating a page does not erase it: the SSD writes the new value into a <b>free</b> "
+          "page, changes the address in the FTL and marks the old page <b>invalid</b>. Pages are "
+          "read and written; only whole blocks are erased, so there is no other way. Step through "
+          "it: after four updates the block holds one live page and the rest are dead.</p>",
+          demo="fsteps", video="v3",
+          qa=[("Neden tek sayfayı silip yeniden yazamıyoruz?",
+               "Silme işlemi yalnızca blok düzeyinde yapılabilir; sayfa silme diye bir işlem yoktur.",
+               "Why can a single page not be erased and rewritten?",
+               "Erase only exists at block granularity; there is no page erase.")]),
+    slide("İKİ ANLAMDA SAYFA / TWO PAGES",
+          "Sanal bellek sayfası ≠ flash sayfası",
+          "A virtual-memory page is not a flash page",
+          "<p>Aynı sözcük iki farklı katmanı anlatır. Sanal bellek sayfası sürecin adres uzayının "
+          "birimidir ve page table ile RAM çerçevesine eşlenir; flash sayfası NAND'ın okuma/yazma "
+          "birimidir ve bloğuyla birlikte silinir. Bir page fault disk I/O'sına yol açabilir, ama "
+          "bu iki sayfa aynı şey değildir.</p>",
+          "<p>The same word names two layers. A virtual-memory page is a unit of a process's "
+          "address space, mapped by page tables to a RAM frame; a flash page is the NAND read/write "
+          "unit and is erased with its block. A page fault may cause disk I/O, but the two pages "
+          "are not the same object.</p>",
+          terms=["FTL"]),
+    slide("AÇILIŞ / BOOT",
+          "Güç düğmesinden hazır işletim sistemine",
+          "From the power button to a running OS",
+          "<p><b>Güç</b> → <b>UEFI/BIOS</b> donanımı başlatır, önyükleme aygıtını seçer → "
+          "<b>bootloader</b> (GRUB) çekirdeği yükler → <b>kernel</b> sürücüleri ve dosya "
+          "sistemlerini bağlar → <b>init/systemd</b> kullanıcı alanını başlatır. Dosya sistemi "
+          "ancak çekirdek çalıştıktan sonra bağlanır: bootloader, kernel'den <b>önce</b> çalışır.</p>",
+          "<p><b>Power</b> → <b>UEFI/BIOS</b> initialises hardware and picks a boot device → "
+          "<b>bootloader</b> (GRUB) loads the kernel → <b>kernel</b> brings up drivers and mounts "
+          "file systems → <b>init/systemd</b> starts user space. File systems are mounted only "
+          "after the kernel runs: the bootloader runs <b>before</b> the kernel.</p>",
+          qa=[("Çekirdekten önce hangisi çalışır: bootloader mı dosya sistemi mi?",
+               "Bootloader. Dosya sistemleri çekirdek başladıktan sonra bağlanır.",
+               "Which runs before the kernel: the bootloader or the file system?",
+               "The bootloader; file systems are mounted by the kernel afterwards.")]),
     slide("RAID",
           "Bitler nereye gider, ne ayakta kalır",
           "Where the bits land, what survives",
@@ -1847,6 +2016,21 @@ SLIDES = [
                "Hayır: bitiş, hatalar ve sıradaki istek hâlâ interrupt ile bildirilir.",
                "Does DMA remove interrupts?",
                "No: completion, errors and the next request are still interrupt-driven.")]),
+    slide("I/O ADRESLEME / ADDRESSING",
+          "Memory-mapped mı, port-mapped mı?",
+          "Memory-mapped or port-mapped I/O?",
+          "<p><b>MMIO:</b> cihaz register'ları CPU'nun adres uzayında görünür; normal load/store "
+          "komutlarıyla erişilir. <b>Port-mapped:</b> ayrı bir port adres uzayı vardır ve "
+          "<code>in</code>/<code>out</code> gibi özel komutlar gerekir. MMIO, cihaz verisinin RAM'de "
+          "saklanması <b>değildir</b>; yalnızca register'ların adreslenme biçimidir.</p>",
+          "<p><b>MMIO:</b> device registers appear in the CPU address space and are reached with "
+          "ordinary load/store instructions. <b>Port-mapped:</b> a separate port space needs "
+          "special <code>in</code>/<code>out</code> instructions. MMIO does <b>not</b> mean the "
+          "device's data sits in ordinary RAM; it is an addressing technique for its registers.</p>",
+          qa=[("“Memory-mapped” cihaz verisinin RAM'e kopyalandığı anlamına mı gelir?",
+               "Hayır. Register'lar adres uzayında görünür; veri aktarımı DMA ile ayrıca yapılır.",
+               "Does “memory-mapped” mean the device data is copied into RAM?",
+               "No. The registers are addressable; the bulk data is moved by DMA separately.")]),
     slide("KERNEL I/O",
           "Bir write(), sekiz katman",
           "One write(), eight layers",
@@ -1858,6 +2042,22 @@ SLIDES = [
           video="v6",
           say_tr=["3 µs'de dönen write() ile 13 ms'de kalıcı olan veriyi ayırın; fsync ve O_SYNC bu farkı yönetir."],
           say_en=["Separate the 3 µs return from the 13 ms durability; fsync and O_SYNC manage that gap."]),
+    slide("KERNEL I/O HİZMETLERİ / SERVICES",
+          "Uygulama basit çağırır, çekirdek dört işi yapar",
+          "The application calls once; the kernel does four jobs",
+          "<p><b>Sürücüler</b> genel isteği cihaza özgü komuta çevirir. <b>Buffering</b> üretici ile "
+          "tüketici arasındaki hız farkını yutar. <b>Caching</b> sık kullanılan veriyi bellekte "
+          "tutup cihazı atlar. <b>Spooling</b> yavaş ve tek kullanıcılı bir cihazı (yazıcı) "
+          "kuyruğa alır: üç yazdırma işi sıraya girer, uygulama beklemez.</p>",
+          "<p><b>Drivers</b> translate a generic request into device-specific commands. "
+          "<b>Buffering</b> absorbs the speed mismatch between producer and consumer. "
+          "<b>Caching</b> keeps hot data in memory and skips the device. <b>Spooling</b> queues "
+          "work for a slow exclusive device such as a printer: three jobs wait in line while the "
+          "application moves on.</p>",
+          qa=[("Yazıcı meşgulken üç iş kuyruğa girdi. Hangi mekanizma?",
+               "Spooling. Buffering ve caching farklı işler yapar.",
+               "A printer is busy and three jobs queue up. Which mechanism?",
+               "Spooling; buffering and caching do different jobs.")]),
     slide("TEKRAR / RECAP",
           "Akılda kalacak dört soru",
           "Four questions to leave with",
@@ -1870,7 +2070,7 @@ SLIDES = [
 ]
 
 DEMOS = {"disk": demo_disk, "access": demo_access, "sched": demo_scheduling,
-         "flash": demo_flash, "raid": demo_raid, "raidall": demo_raid_all, "io": demo_io,
+         "flash": demo_flash, "raid": demo_raid, "raidall": demo_raid_all, "fsteps": demo_flash_steps, "io": demo_io,
          "chs": demo_chs}
 
 
@@ -2032,6 +2232,9 @@ def render():
         video_block("v3", "tab3")
         def_card(*DEF_SSD)
         demo_flash("tab3")
+        st.divider()
+        st.markdown("**" + L("Aynı bloğu güncellemek: adım adım", "Updating the same block: step by step") + "**")
+        demo_flash_steps("tab3_steps")
     with tabs[4]:
         st.subheader(L("RAID seviyeleri, parite ve kurtarma",
                        "RAID levels, parity and recovery"))
