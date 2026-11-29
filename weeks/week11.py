@@ -368,8 +368,14 @@ def demo_access(key="w11_access"):
              L("Bir dakika, o dakikadaki tur sayısına bölünür: disk ne kadar hızlıysa tur o kadar kısa.",
                "The minute is shared by the turns made in it: the faster the disk, the shorter one turn.")),
             (L("Ortalama rotasyon", "Average rotation"), f"{rev:.2f} ÷ 2", f"{rot:.2f} ms",
-             L("Aranan sektör bazen hemen gelir, bazen neredeyse tam tur sonra; ortalama yarım tur beklenir.",
-               "The wanted sector may arrive at once or almost a full turn later; on average half a turn.")),
+             L("Aranan sektör bazen hemen gelir, bazen neredeyse tam tur sonra; ortalama yarım tur beklenir. "
+               "Yalnızca Devir (RPM) değişince değişir: seek, sektör sayısı, blok boyutu ve blok sayısı "
+               "tabağın dönüş hızını etkilemez (5 400 → 5.56 · 7 200 → 4.17 · 10 000 → 3.00 · "
+               "15 000 → 2.00 ms).",
+               "The wanted sector may arrive at once or almost a full turn later; on average half a turn. "
+               "Only the spindle speed (RPM) changes it: seek, sectors per track, block size and block "
+               "count do not change how fast the platter spins (5 400 → 5.56 · 7 200 → 4.17 · "
+               "10 000 → 3.00 · 15 000 → 2.00 ms).")),
             (L("Bir sektör", "One sector"), L(f"{g(rev * 1000)} µs ÷ {g(spt)} sektör", f"{g(rev * 1000)} µs ÷ {g(spt)} sectors"),
              f"{sector_us:.2f} µs",
              L((f"Bir turda track'teki {g(spt)} sektörün hepsi kafanın altından geçer; tur süresi µs'ye "
