@@ -434,3 +434,8 @@ def test_raid_page_points_to_the_video_4_numbers():
     at = app("English")
     out = text(at)
     assert "RAID 1 with 2 disks (1 ÷ 2 = 50 %" in out and "RAID 5 with 3 disks (2 ÷ 3 = 67 %)" in out
+
+
+def test_video_1_rounding_note():
+    out = text(app("English"))
+    assert "16 × 13.24 = 211.8 ms, i.e. 212 ms when rounded" in out
