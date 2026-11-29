@@ -2258,6 +2258,41 @@ def _tbl_raid_levels2():
                 widths=("15%", "37%", "34%", "14%"))
 
 
+def _tbl_raid_4disks():
+    rows = [
+        [("RAID 0", "RAID 0"), ("4 TB", "4 TB"), ("Yok", "None")],
+        [("RAID 1 — dört diskli aynalama", "RAID 1 — four-disk mirror"),
+         ("1 TB", "1 TB"), ("3 disk", "3 disks")],
+        [("RAID 5", "RAID 5"), ("3 TB", "3 TB"), ("1 disk", "1 disk")],
+        [("RAID 6", "RAID 6"), ("2 TB", "2 TB"), ("2 disk", "2 disks")],
+        [("RAID 10", "RAID 10"), ("2 TB", "2 TB"),
+         ("Hangi disklerin bozulduğuna göre 1 veya 2",
+          "1 or 2, depending on which disks fail")],
+    ]
+    return _tbl([L("Seçilen yöntem", "Configuration"), L("Kullanılabilir kapasite", "Usable capacity"),
+                 L("Arıza toleransı", "Fault tolerance")], rows,
+                widths=("40%", "24%", "36%"))
+
+
+def _raid_groups():
+    groups = [
+        ("İşletim sistemi", "Operating system", "RAID 1", ACCENT),
+        ("Veritabanı", "Database", "RAID 10", GREEN),
+        ("Arşiv", "Archive", "RAID 6", AMBER),
+    ]
+    def _lab(tr, en):
+        return en if en_only() else (f"{tr}<br><span style='font-style:italic'>{en}</span>")
+
+    cards = "".join(
+        f"<div style='border:1px solid #CBD5E1;border-left:4px solid {c};border-radius:10px;"
+        f"padding:8px 10px;background:#F8FAFC'><div style='font-size:.8rem;color:{MUTED}'>"
+        f"{_lab(tr, en)}</div>"
+        f"<div style='font-weight:800;color:{c};font-size:.95rem;margin-top:2px'>{lvl}</div></div>"
+        for tr, en, lvl, c in groups)
+    return ("<div style='display:grid;grid-template-columns:repeat(3,1fr);gap:10px;"
+            f"margin:4px 0 10px 0'>{cards}</div>")
+
+
 SLIDES = [
     slide("WEEK 11 · DEPOLAMA / STORAGE",
           "Aynı dosya, aynı disk, iki farklı süre",
@@ -2497,6 +2532,26 @@ SLIDES = [
                "Is RAID 5 an upgraded RAID 1?",
                "No. They use different mechanisms — RAID 1 mirrors, RAID 5 uses distributed "
                "parity — and the choice follows the need for performance, capacity or tolerance.")]),
+    slide("RAID · YAPILANDIRMA / CONFIGURATION",
+          "Aynı dört disk, farklı özellikler",
+          "Same four disks, different properties",
+          "<p>Dört adet 1 TB SSD aynı donanımdır; seçilen seviye kapasiteyi ve toleransı "
+          "değiştirir. Diskler RAID ile birlikte satılmaz: RAID desteğini işletim sistemi veya "
+          "denetleyici sağlar, sistem yöneticisi desteklenen seviyelerden birini seçer ve mekanizma "
+          "o seviyenin kurallarını uygular. Aynı sunucuda farklı gruplar farklı seviyeler "
+          "kullanabilir.</p>",
+          "<p>The four 1 TB SSDs are the same hardware; the chosen level decides capacity and "
+          "tolerance. Disks do not ship with RAID: the operating system or a controller provides "
+          "RAID support, the administrator picks one of the supported levels, and the mechanism "
+          "enforces that level's rules. One server can use different levels for different groups.</p>",
+          terms=["RAID"],
+          tables=[_tbl_raid_4disks, _raid_groups],
+          qa=[("Dört 1 TB diskle RAID 5 kurarsak kaç TB kullanırız, kaç disk arızasına dayanır?",
+               "3 TB kullanılır (n−1) ve 1 disk arızasına dayanır. Aynı dört disk RAID 10'da 2 TB "
+               "verir ama daha hızlıdır.",
+               "Four 1 TB disks in RAID 5: capacity and tolerance?",
+               "3 TB usable (n−1) and one failure. The same disks in RAID 10 give 2 TB but more "
+               "speed.")]),
     slide("RAID",
           "Bitler nereye gider, ne ayakta kalır",
           "Where the bits land, what survives",
