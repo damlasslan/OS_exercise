@@ -2195,6 +2195,69 @@ def _tbl_raid_who():
                 widths=("26%", "74%"))
 
 
+def _raid_primitives():
+    def cell(txt, bg="#DBE7FB", fg=ACCENT):
+        return (f"<div style='width:34px;height:26px;border-radius:5px;background:{bg};"
+                f"color:{fg};font-weight:700;font-size:.78rem;display:flex;align-items:center;"
+                f"justify-content:center;margin:2px 3px 0 0'>{txt}</div>")
+
+    def disk(name, cells):
+        return (f"<div style='margin-bottom:2px'><span style='color:{MUTED};font-size:.7rem;"
+                f"display:inline-block;width:38px'>{name}</span>"
+                f"<span style='display:inline-flex'>{''.join(cells)}</span></div>")
+
+    cards = [
+        ("Striping",
+         disk("Disk 1", [cell("A"), cell("C")]) + disk("Disk 2", [cell("B"), cell("D")]),
+         ("Veriyi dağıtma — diskler paralel çalışır.", "Spread the data — disks work in parallel.")),
+        ("Mirroring",
+         disk("Disk 1", [cell("A", "#DCF3E4", GREEN), cell("B", "#DCF3E4", GREEN)]) +
+         disk("Disk 2", [cell("A", "#DCF3E4", GREEN), cell("B", "#DCF3E4", GREEN)]),
+         ("Veriyi kopyalama — bir disk bozulunca diğeri devam eder.",
+          "Copy the data — one disk can die and the copy carries on.")),
+        ("Parity",
+         disk("Disk 1", [cell("A")]) + disk("Disk 2", [cell("B")]) +
+         disk("Disk 3", [cell("P", "#FCEBC8", AMBER)]) +
+         f"<div style='margin-top:4px;font-family:Consolas,monospace;font-size:.8rem;"
+         f"color:{AMBER}'>P = A ⊕ B</div>",
+         ("Kurtarma bilgisi — tümünü kopyalamadan kayıp bloğu yeniden kurar.",
+          "Recovery information — rebuilds a lost block without copying everything.")),
+    ]
+    def _desc(tr, en):
+        if en_only():
+            return en
+        return f"{tr}<br><span style='color:#94A3B8;font-style:italic'>{en}</span>"
+
+    html = "".join(
+        f"<div style='border:1px solid #CBD5E1;border-radius:12px;padding:8px 10px;"
+        f"background:#F8FAFC'><div style='font-weight:800;color:#0F172A;font-size:.86rem;"
+        f"margin-bottom:4px'>{name}</div>{diag}"
+        f"<div style='font-size:.78rem;color:#334155;margin-top:5px'>{_desc(tr, en)}</div></div>"
+        for name, diag, (tr, en) in cards)
+    return ("<div style='display:grid;grid-template-columns:repeat(3,1fr);gap:10px;"
+            f"margin:6px 0 10px 0'>{html}</div>")
+
+
+def _tbl_raid_levels2():
+    rows = [
+        [("RAID 0", "RAID 0"), ("Striping", "Striping"),
+         ("Performans ve kapasite", "Performance and capacity"), ("2", "2")],
+        [("RAID 1", "RAID 1"), ("Mirroring", "Mirroring"),
+         ("Veri yedekliliği", "Redundancy"), ("2", "2")],
+        [("RAID 4", "RAID 4"), ("Striping + tek parite diski", "Striping + dedicated parity"),
+         ("Arıza toleransı", "Fault tolerance"), ("3", "3")],
+        [("RAID 5", "RAID 5"), ("Striping + dağıtık parite", "Striping + distributed parity"),
+         ("Kapasite ve tolerans dengesi", "Balance of capacity and tolerance"), ("3", "3")],
+        [("RAID 6", "RAID 6"), ("Striping + çift parite", "Striping + dual parity"),
+         ("İki disk arızasına tolerans", "Tolerance of two failures"), ("4", "4")],
+        [("RAID 10", "RAID 10"), ("Mirroring + striping", "Mirroring + striping"),
+         ("Performans ve tolerans", "Performance and tolerance"), ("4", "4")],
+    ]
+    return _tbl([L("Seviye", "Level"), L("Mekanizma", "Mechanism"), L("Temel amaç", "Main goal"),
+                 L("Min. disk", "Min. disks")], rows,
+                widths=("15%", "37%", "34%", "14%"))
+
+
 SLIDES = [
     slide("WEEK 11 · DEPOLAMA / STORAGE",
           "Aynı dosya, aynı disk, iki farklı süre",
@@ -2413,6 +2476,27 @@ SLIDES = [
                "Does RAID take over the SSD's GC and wear levelling?",
                "No. RAID is the distribution layer; FTL, GC and wear levelling stay in each SSD's "
                "firmware.")]),
+    slide("RAID · SEVİYELER / LEVELS",
+          "Numaralar versiyon değil, seviye",
+          "The numbers are levels, not versions",
+          "<p>RAID 5, RAID 1'in yeni sürümü değildir: her seviye, verinin birden fazla diske "
+          "dağıtılması için farklı bir tasarımdır. Hepsini üç temel mekanizma kurar — "
+          "<b>striping</b>, <b>mirroring</b>, <b>parity</b> — ve seviyeler bunların farklı "
+          "kombinasyonlarıdır. Tıpkı FCFS, SJF ve Round Robin'in birbirinin versiyonu olmaması "
+          "gibi: hangisinin seçileceğini sistemin ihtiyacı belirler.</p>",
+          "<p>RAID 5 is not a newer RAID 1: each level is a different design for spreading data "
+          "across drives. All of them are built from three primitives — <b>striping</b>, "
+          "<b>mirroring</b>, <b>parity</b> — and the levels are combinations of those. Just as "
+          "FCFS, SJF and Round Robin are not versions of each other: the system's need decides "
+          "which one to pick.</p>",
+          terms=["Parity", "RAID"],
+          tables=[_raid_primitives, _tbl_raid_levels2],
+          qa=[("RAID 5, RAID 1'in gelişmiş sürümü müdür?",
+               "Hayır. Farklı mekanizmalar kullanırlar: RAID 1 aynalar, RAID 5 dağıtık parite "
+               "kullanır. Seçim performans, kapasite ve tolerans ihtiyacına göre yapılır.",
+               "Is RAID 5 an upgraded RAID 1?",
+               "No. They use different mechanisms — RAID 1 mirrors, RAID 5 uses distributed "
+               "parity — and the choice follows the need for performance, capacity or tolerance.")]),
     slide("RAID",
           "Bitler nereye gider, ne ayakta kalır",
           "Where the bits land, what survives",
