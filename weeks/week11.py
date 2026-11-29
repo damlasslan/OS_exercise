@@ -506,6 +506,69 @@ def demo_access(key="w11_access"):
             f"i.e. {r16:.0f} ms when rounded."))
 
 
+def demo_starvation(key="w11_starve"):
+    import random as _rnd
+
+    st.markdown(L(
+        "Kafa 50'de, **90'daki istek** bekliyor. Araya 40–60 arasında yeni istekler geliyor. "
+        "SSTF her adımda en yakını seçtiği için 90 sıraya hiç gelmiyor.",
+        "The head is at 50 and a request at **90** is waiting while new requests keep arriving "
+        "between 40 and 60. SSTF always picks the nearest one, so 90 never gets its turn."))
+
+    c1, c2 = st.columns([1, 2])
+    n = c1.slider(L("Araya giren yeni istek", "New requests in between"), 4, 16, 10,
+                  key=f"{key}_n")
+    endless = c2.toggle(L("İstekler hiç bitmesin (açık uçlu akış)",
+                          "Arrivals never stop (open-ended stream)"), key=f"{key}_end")
+
+    rnd = _rnd.Random(7)
+    near = [rnd.randint(42, 58) for _ in range(n)]
+    q = near + [90]
+
+    sstf_path, sstf_d, sstf_total, _ = policy_moves(50, q, "SSTF")
+    look_path, look_d, look_total, _ = policy_moves(50, q, "LOOK")
+
+    left, right = st.columns(2)
+    with left:
+        st.markdown(f"**SSTF** — {L('90 en sona kalıyor', '90 ends up last')}")
+        st.markdown(_svg_schedule(sstf_path, sstf_d, set(), q, 50), unsafe_allow_html=True)
+        st.caption(f"{L('Servis sırası', 'Service order')}: "
+                   f"{' → '.join(map(str, sstf_path))} · "
+                   f"{L('toplam', 'total')} {sstf_total}")
+    with right:
+        st.markdown(f"**LOOK** — {L('90 yolda servis ediliyor', '90 is served on the way')}")
+        st.markdown(_svg_schedule(look_path, look_d, set(), q, 50), unsafe_allow_html=True)
+        st.caption(f"{L('Servis sırası', 'Service order')}: "
+                   f"{' → '.join(map(str, look_path))} · "
+                   f"{L('toplam', 'total')} {look_total}")
+
+    pos90 = sstf_path.index(90) + 1
+    m = st.columns(3)
+    m[0].metric(L("SSTF'te 90 kaçıncı sırada?", "When does SSTF serve 90?"),
+                f"{pos90}. / {len(sstf_path)}")
+    m[1].metric(L("90'dan önce servis edilen", "Served before 90"), f"{pos90 - 2}")
+    m[2].metric(L("LOOK'ta 90 kaçıncı sırada?", "When does LOOK serve 90?"),
+                f"{look_path.index(90) + 1}. / {len(look_path)}")
+
+    if endless:
+        st.error(L(
+            "Akış bitmezse SSTF 90'ı **hiç** servis etmez: her yeni yakın istek onu bir kez daha "
+            "erteler. Bu, CPU zamanlamadaki SJF starvation'ının disk karşılığıdır.",
+            "If the stream never ends, SSTF **never** serves 90: every new nearby request pushes "
+            "it back again. This is the disk counterpart of SJF starvation in CPU scheduling."))
+    else:
+        st.info(L(
+            f"Akış bitince SSTF 90'ı yine de servis eder ({pos90}. sırada) — yani **sabit ve sonlu** "
+            f"bir kuyrukta starvation oluşmaz, yalnızca bekleme uzar. Starvation için sürekli gelen "
+            f"istek gerekir.",
+            f"Once the stream stops, SSTF does serve 90 (position {pos90}) — with a **fixed, finite** "
+            f"queue there is no starvation, only a long wait. Starvation needs a continuous stream."))
+    st.caption(L("SJF kısa işleri, SSTF yakın istekleri öne alır; ikisinde de uzaktaki iş/istek "
+                 "sürekli ertelenebilir.",
+                 "SJF favours short jobs, SSTF favours nearby requests; in both, the far one can be "
+                 "postponed indefinitely."))
+
+
 # ------------------------------------------------------------------ 2 scheduling
 SCHED_REF = dict(queue=[98, 183, 37, 122, 14, 124], head=53,
                  totals={"FCFS": 579, "SSTF": 208, "SCAN": 331, "LOOK": 299,
@@ -2457,6 +2520,27 @@ SLIDES = [
                "What is the only difference between SCAN and LOOK?",
                "SCAN travels to the disk end, LOOK turns at the last request; the service order can "
                "be identical, the total movement is not.")]),
+    slide("SSTF · STARVATION",
+          "Sabit kuyrukta bitirir, akan kuyrukta aç bırakır",
+          "It finishes a fixed queue and starves an endless one",
+          "<p>Kafa 50'de, 90'daki istek bekliyor; araya 40–60 arasında yeni istekler geliyor. SSTF "
+          "her adımda en yakını seçtiği için 90 sıraya hiç gelmiyor. Bu, CPU zamanlamadaki "
+          "<b>SJF</b> ile aynı mantık: kısa iş / yakın istek sürekli öne alınır, uzaktaki süresiz "
+          "ertelenir. Ama dikkat: <b>sabit ve sonlu</b> bir kuyrukta SSTF eninde sonunda hepsini "
+          "bitirir — starvation için sürekli gelen istek gerekir.</p>",
+          "<p>The head is at 50 with a request waiting at 90, while new requests arrive between "
+          "40 and 60. SSTF always picks the nearest, so 90 never comes up. It is the same idea as "
+          "<b>SJF</b> in CPU scheduling: the short job, or the near request, always wins and the far "
+          "one is postponed indefinitely. But note: with a <b>fixed, finite</b> queue SSTF does "
+          "finish everything — starvation needs a continuous stream.</p>",
+          terms=["SSTF", "Starvation"],
+          demo="starve",
+          qa=[("SSTF her zaman starvation'a yol açar mı?",
+               "Hayır. Sonlu bir kuyrukta yalnızca bekleme uzar; sürekli yeni yakın istek gelirse "
+               "uzaktaki istek hiç servis edilmez.",
+               "Does SSTF always starve?",
+               "No. With a finite queue the wait only grows; with a continuous stream of nearby "
+               "requests the far one is never served.")]),
     slide("FLASH / SSD",
           "Yazma, yazma değildir",
           "A write is not a write",
@@ -2781,7 +2865,7 @@ SLIDES = [
 ]
 
 DEMOS = {"disk": demo_disk, "access": demo_access, "sched": demo_scheduling,
-         "flash": demo_flash, "raid": demo_raid, "raidall": demo_raid_all, "fsteps": demo_flash_steps, "free": demo_free_space, "io": demo_io,
+         "flash": demo_flash, "raid": demo_raid, "raidall": demo_raid_all, "fsteps": demo_flash_steps, "free": demo_free_space, "starve": demo_starvation, "io": demo_io,
          "chs": demo_chs}
 
 
