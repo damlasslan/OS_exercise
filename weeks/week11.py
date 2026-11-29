@@ -75,6 +75,121 @@ def note(tr: str, en: str) -> str:
     return f"{tr}<br><span style='color:#64748B;font-style:italic'>EN: {en}</span>"
 
 
+def param_table(rows):
+    """rows: (label_tr, label_en, value_tr, value_en) — every cell bilingual."""
+    out = []
+    for ltr, len_, vtr, ven in rows:
+        val = vtr
+        if not en_only() and ven and ven != vtr:
+            val = (f"{vtr}<br><span style='color:#94A3B8;font-style:italic'>{ven}</span>")
+        label = f"{ltr} / {len_}" if len_ else ltr
+        out.append(
+            f"<tr><td style='padding:6px 8px;color:{MUTED};font-size:.86rem;"
+            f"vertical-align:top'>{label}</td>"
+            f"<td style='padding:6px 8px;font-weight:600;font-size:.9rem'>{val}</td></tr>")
+    st.markdown("<table style='width:100%;border-collapse:collapse'>" + "".join(out) +
+                "</table>", unsafe_allow_html=True)
+
+
+def def_card(title_tr, title_en, rows):
+    """Definition card: what it is, what the acronym means, why it exists, how it works."""
+    head = title_en if en_only() else f"{title_tr} · {title_en}"
+    body = []
+    for ltr, len_, tr, en in rows:
+        text = en if en_only() else (
+            f"{tr}<br><span style='color:{MUTED};font-style:italic'>EN: {en}</span>")
+        body.append(
+            f"<tr><td style='padding:6px 10px;color:{MUTED};font-size:.8rem;"
+            f"white-space:nowrap;vertical-align:top'>{ltr} / {len_}</td>"
+            f"<td style='padding:6px 10px;font-size:.92rem'>{text}</td></tr>")
+    st.markdown(
+        f"<div style='border:1px solid #CBD5E1;border-left:4px solid {ACCENT};"
+        f"border-radius:12px;padding:10px 12px;background:#F8FAFC;margin:6px 0 10px 0'>"
+        f"<div style='font-weight:800;color:#0F172A;margin-bottom:4px'>{head}</div>"
+        f"<table style='width:100%;border-collapse:collapse'>{''.join(body)}</table></div>",
+        unsafe_allow_html=True)
+
+
+DEF_HDD = ("Sabit disk", "Hard disk drive", [
+    ("Nedir", "What",
+     "Veriyi dönen manyetik tabaklara yazan ve mekanik kafalarla okuyan kalıcı depolama birimi.",
+     "Persistent storage that writes data magnetically onto spinning platters and reads it "
+     "with mechanical heads."),
+    ("Kısaltma", "Acronym",
+     "HDD = <b>H</b>ard <b>D</b>isk <b>D</b>rive (sabit disk sürücüsü).",
+     "HDD = <b>H</b>ard <b>D</b>isk <b>D</b>rive."),
+    ("Neden var", "Why",
+     "TB başına en düşük maliyet: büyük arşivler, yedekler ve ardışık akış (video, log) için "
+     "hâlâ tercih edilir.",
+     "Lowest cost per TB: still the choice for archives, backups and sequential streaming "
+     "(video, logs)."),
+    ("Nasıl çalışır", "How",
+     "Tabak döner (7 200 RPM) → kol kafayı track'e taşır (<b>seek</b>) → doğru sektör altından "
+     "geçer (<b>rotation</b>) → bitler okunur (<b>transfer</b>). Üç maliyetin toplamı erişim süresidir.",
+     "Platter spins → the arm moves the head to a track (<b>seek</b>) → the sector passes "
+     "underneath (<b>rotation</b>) → bits stream (<b>transfer</b>). The three add up to access time."),
+])
+
+DEF_SSD = ("Katı hâl sürücüsü", "Solid-state drive", [
+    ("Nedir", "What",
+     "Hareketli parçası olmayan, veriyi NAND flash yongalarında tutan depolama birimi.",
+     "Storage with no moving parts that keeps data in NAND flash chips."),
+    ("Kısaltma", "Acronym",
+     "SSD = <b>S</b>olid-<b>S</b>tate <b>D</b>rive; 'solid state' yarı iletken demektir, "
+     "hareket eden parça yok.",
+     "SSD = <b>S</b>olid-<b>S</b>tate <b>D</b>rive; 'solid state' means semiconductor, not mechanics."),
+    ("Neden var", "Why",
+     "Mekanik gecikme yok: rastgele okuma ~50 µs, yüz binlerce IOPS; darbeye dayanıklı, sessiz, "
+     "az güç. Dezavantajı GB başına maliyet ve sınırlı silme ömrü.",
+     "No mechanical delay: ~50 µs random reads, hundreds of thousands of IOPS; shock resistant, "
+     "silent, low power. The costs are price per GB and limited erase endurance."),
+    ("Nasıl çalışır", "How",
+     "Sayfa (4 KB) okunur/yazılır, blok (256 KB) silinir. Kontrolcü FTL ile mantıksal bloğu "
+     "fiziksel sayfaya eşler; GC ve TRIM bu eşlemeyi yönetir.",
+     "Pages (4 KB) are read/written, blocks (256 KB) erased. The controller's FTL maps logical "
+     "blocks to physical pages; GC and TRIM manage that mapping."),
+])
+
+DEF_RAID = ("RAID", "Redundant Array of Independent Disks", [
+    ("Nedir", "What",
+     "Birden çok diski tek bir mantıksal birim gibi kullanma yöntemi.",
+     "A way to use several disks as one logical unit."),
+    ("Kısaltma", "Acronym",
+     "RAID = <b>R</b>edundant <b>A</b>rray of <b>I</b>ndependent <b>D</b>isks. İlk açılımı "
+     "'Inexpensive' (ucuz) idi; zamanla 'Independent' oldu.",
+     "RAID = <b>R</b>edundant <b>A</b>rray of <b>I</b>ndependent <b>D</b>isks. It originally "
+     "stood for 'Inexpensive'; 'Independent' is the modern reading."),
+    ("Neden var", "Why",
+     "Tek disk yavaş, küçük ve ölümlüdür. RAID kapasite, hız ve güvenlikten ikisini birden verir; "
+     "ama yedek değildir.",
+     "One disk is slow, small and mortal. RAID gives you two of capacity, speed and safety — "
+     "but it is not a backup."),
+    ("Nasıl çalışır", "How",
+     "Şeritleme (RAID 0) hız, aynalama (RAID 1) güvenlik, parite (RAID 5/6) daha az kapasite "
+     "kaybıyla güvenlik verir. Parite XOR'dur; kayıp blok kalanlardan yeniden kurulur.",
+     "Striping (RAID 0) buys speed, mirroring (RAID 1) buys safety, parity (RAID 5/6) buys "
+     "safety for less capacity. Parity is XOR, so a lost block is rebuilt from the rest."),
+])
+
+DEF_USB = ("USB", "Universal Serial Bus", [
+    ("Nedir", "What",
+     "Cihazları bilgisayara bağlayan seri veri yolu standardı.",
+     "A standard serial bus that connects devices to a computer."),
+    ("Kısaltma", "Acronym",
+     "USB = <b>U</b>niversal <b>S</b>erial <b>B</b>us (evrensel seri yol).",
+     "USB = <b>U</b>niversal <b>S</b>erial <b>B</b>us."),
+    ("Neden var", "Why",
+     "Tak-çalıştır, tek tip konektör, güç ve veri aynı kabloda. Klavye, disk ve kamera aynı "
+     "arayüzü paylaşır.",
+     "Hot-plug, one connector shape, power and data on the same cable. Keyboards, disks and "
+     "cameras share one interface."),
+    ("Nasıl çalışır", "How",
+     "Host kontrolcü cihazları <b>polling</b> ile yoklar (USB 1/2), her cihazın adreslenebilir "
+     "endpoint'leri vardır; aktarımlar interrupt, bulk veya isochronous olarak sınıflanır.",
+     "The host controller <b>polls</b> devices (USB 1/2); each device exposes addressable "
+     "endpoints, and transfers are interrupt, bulk or isochronous."),
+])
+
 # ------------------------------------------------------------------ components
 def _svg_schedule(path, deltas, jumps, q, head):
     w, h = 700, 360
@@ -171,10 +286,11 @@ def demo_access(key="w11_access"):
     n = st.slider(L("İş yükündeki blok sayısı", "Blocks in the workload"), 1, 64, 16,
                   key=f"{key}_n")
 
-    rev = 60_000.0 / rpm
-    rot = rev / 2
-    sector_us = rev * 1000 / spt
-    transfer = (blk * 1024 / 512) * sector_us / 1000
+    rev = 60_000.0 / rpm                    # 60 000 ms per minute ÷ RPM
+    rot = rev / 2.0                         # average: half a revolution
+    sector_us = rev * 1000.0 / spt          # one revolution in µs ÷ sectors per track
+    sectors = blk * 1024 / 512
+    transfer = sectors * sector_us / 1000.0
     total = round(seek, 2) + round(rot, 2) + round(transfer, 2)
     seq = total + (n - 1) * transfer
     rnd = n * total
@@ -185,17 +301,25 @@ def demo_access(key="w11_access"):
     m[2].metric(L("Transfer", "Transfer"), f"{transfer * 1000:.1f} µs")
     m[3].metric(L("Tek okuma", "One read"), f"{total:.2f} ms")
 
-    segs = [("seek", seek, AMBER), ("rotation", rot, ACCENT), ("transfer", transfer, GREEN)]
-    bar = "".join(
-        f"<div style='width:{v / total * 100:.2f}%;background:{c};height:38px;"
-        f"display:flex;align-items:center;justify-content:center;color:white;"
-        f"font-size:.78rem;font-weight:700'>{v:.2f}</div>"
-        for _, v, c in segs)
+    # stacked bar; a label is only drawn inside a segment wide enough to hold it
+    segs = [("seek", seek, AMBER, "seek"), ("rotation", rot, ACCENT, "rotation"),
+            ("transfer", transfer, GREEN, "transfer")]
+    bar = []
+    for _, v, c, _name in segs:
+        width = v / total * 100
+        if width >= 9:
+            bar.append(f"<div style='width:{width:.2f}%;background:{c};height:38px;"
+                       f"display:flex;align-items:center;justify-content:center;"
+                       f"color:white;font-size:.8rem;font-weight:700'>{v:.2f}</div>")
+        else:
+            bar.append(f"<div title='{v:.3f} ms' style='width:{max(width, 0.9):.2f}%;"
+                       f"background:{c};height:38px'></div>")
+    legend = (" · ".join(f"<span style='color:{c};font-weight:700'>{v:.2f}</span> ms {name}"
+                         for name, v, c, _ in segs))
     st.markdown(f"<div style='display:flex;border-radius:8px;overflow:hidden;margin:6px 0'>"
-                f"{bar}</div>"
-                f"<div style='font-size:.8rem;color:{MUTED}'>seek · rotation · transfer "
-                f"(ms) — {L('bir 4 KB blok', 'one 4 KB block')}</div>",
-                unsafe_allow_html=True)
+                f"{''.join(bar)}</div>"
+                f"<div style='font-size:.82rem;color:{MUTED}'>{legend} — "
+                f"{L('bir 4 KB blok', 'one 4 KB block')}</div>", unsafe_allow_html=True)
 
     a, b = st.columns(2)
     a.metric(L(f"Sıralı · {n} blok", f"Sequential · {n} blocks"), f"{seq:.1f} ms",
@@ -203,18 +327,65 @@ def demo_access(key="w11_access"):
     b.metric(L(f"Rastgele · {n} blok", f"Random · {n} blocks"), f"{rnd:.1f} ms",
              L(f"{rnd / seq:.1f}× yavaş", f"{rnd / seq:.1f}× slower"), delta_color="inverse")
 
-    with st.expander(L("Hesap adımları", "Worked calculation")):
-        st.markdown(
-            f"| {L('adım', 'step')} | {L('hesap', 'calculation')} | {L('sonuç', 'result')} |\n"
-            f"|---|---|---|\n"
-            f"| {L('bir tur', 'one revolution')} | 60 000 ÷ {rpm} | **{rev:.2f} ms** |\n"
-            f"| {L('ortalama rotasyon', 'average rotation')} | {rev:.2f} ÷ 2 | **{rot:.2f} ms** |\n"
-            f"| {L('bir sector', 'one sector')} | {rev * 1000:.2f} µs × 1000 ÷ {spt} | "
-            f"**{sector_us:.2f} µs** |\n"
-            f"| {L('transfer', 'transfer')} {blk} KB | {blk * 1024 // 512} × {sector_us:.2f} µs | "
-            f"**{transfer * 1000:.1f} µs** |\n"
-            f"| {L('toplam', 'total')} | {seek:.2f} + {rot:.2f} + {transfer:.2f} | "
-            f"**{total:.2f} ms** |")
+    with st.expander("🧮 " + L("Sayılar nereden geliyor? Adım adım", "Where do the numbers come from?"),
+                     expanded=True):
+        st.markdown(L(
+            "**60 000 nereden geliyor?** Bir dakika 60 saniyedir; milisaniye cinsinden "
+            "60 × 1 000 = **60 000 ms**. Disk dakikada `RPM` tur attığı için bir turun süresi "
+            "`60 000 ÷ RPM` milisaniyedir.",
+            "**Where does 60 000 come from?** One minute is 60 seconds, so in milliseconds "
+            "60 × 1 000 = **60 000 ms**. The disk makes `RPM` turns per minute, so one turn "
+            "takes `60 000 ÷ RPM` milliseconds."))
+        rows = [
+            (L("1 dakika", "One minute"), "60 s × 1 000",
+             "60 000 ms", "60 s × 1 000 = 60 000 ms"),
+            (L("Bir tur", "One revolution"), f"60 000 ÷ {rpm:,}".replace(",", " "),
+             f"{rev:.2f} ms", f"60 000 ÷ {rpm:,} = {rev:.2f} ms".replace(",", " ")),
+            (L("Ortalama rotasyon", "Average rotation"), f"{rev:.2f} ÷ 2",
+             f"{rot:.2f} ms", L("sektör rastgele geldiği için ortalama yarım tur",
+                                "a random sector arrives after half a turn on average")),
+            (L("Bir sektör", "One sector"),
+             f"{rev * 1000:.0f} µs ÷ {spt:,}".replace(",", " "),
+             f"{sector_us:.2f} µs",
+             f"{rev * 1000:.0f} ÷ {spt:,} = {sector_us:.2f} µs".replace(",", " ")),
+            (L(f"Transfer ({blk} KB)", f"Transfer ({blk} KB)"),
+             f"{int(sectors)} × {sector_us:.2f} µs",
+             f"{transfer * 1000:.1f} µs", f"{int(sectors)} × {sector_us:.2f} = {transfer * 1000:.1f} µs"),
+            (L("Toplam", "Total"), f"{seek:.2f} + {rot:.2f} + {transfer:.2f}",
+             f"{total:.2f} ms", L("üç maliyetin toplamı",
+                                  "sum of the three costs")),
+            (L(f"Sıralı {n} blok", f"Sequential {n} blocks"),
+             f"{total:.2f} + ({n}−1) × {transfer:.3f}",
+             f"{seq:.1f} ms", L("ilk blokta seek+rotasyon, sonra sadece transfer",
+                                "one seek+rotation, then transfers only")),
+            (L(f"Rastgele {n} blok", f"Random {n} blocks"),
+             f"{n} × {total:.2f}", f"{rnd:.1f} ms",
+             L("her blok kendi seek ve rotasyonunu öder",
+               "every block pays its own seek and rotation")),
+        ]
+        html = []
+        for (k, formula, val, why) in rows:
+            html.append(
+                f"<tr><td style='padding:5px 8px;font-size:.86rem;vertical-align:top'>{k}</td>"
+                f"<td style='padding:5px 8px;font-family:Consolas,monospace;font-size:.86rem;"
+                f"white-space:nowrap'>{formula}</td>"
+                f"<td style='padding:5px 8px;font-weight:700;white-space:nowrap'>{val}</td>"
+                f"<td style='padding:5px 8px;color:{MUTED};font-size:.82rem'>{why}</td></tr>")
+        st.markdown("<table style='width:100%;border-collapse:collapse'>"
+                    "<tr><th style='text-align:left;padding:4px 8px;font-size:.78rem;color:#64748B'>"
+                    + L("adım", "step") +
+                    "</th><th style='text-align:left;padding:4px 8px;font-size:.78rem;color:#64748B'>"
+                    + L("formül", "formula") +
+                    "</th><th style='text-align:left;padding:4px 8px;font-size:.78rem;color:#64748B'>"
+                    + L("sonuç", "result") +
+                    "</th><th style='text-align:left;padding:4px 8px;font-size:.78rem;color:#64748B'>"
+                    + L("neden", "why") + "</th></tr>" + "".join(html) + "</table>",
+                    unsafe_allow_html=True)
+        st.caption(L(
+            "Not: toplam, gösterilen (2 ondalığa yuvarlanmış) bileşenlerin toplamıdır: "
+            "9.00 + 4.17 + 0.07 = 13.24 ms. Ham değerlerle 13.233 ms çıkar.",
+            "Note: the total is the sum of the displayed (2-decimal) components: "
+            "9.00 + 4.17 + 0.07 = 13.24 ms. Raw values give 13.233 ms."))
         st.caption(L("Video 1 ile aynı referans disk: 7 200 RPM, 9 ms seek, 1 000 sector/track.",
                      "Same reference drive as video 1: 7 200 RPM, 9 ms seek, 1 000 sectors/track."))
 
@@ -466,6 +637,62 @@ def io_segments(mode, sectors, per_sector, isr, setup=5):
     return segs, [(0, total, "dev")] + dma, (total - 15) / total * 100, 15
 
 
+IO_DEFS = {
+    "poll": ("Yoklama", "Polling", [
+        ("Nedir", "What",
+         "CPU'nun cihazın durum register'ını sürekli okuyup 'hazır mı?' diye sorması.",
+         "The CPU keeps reading the device status register, asking 'are you ready?'."),
+        ("Neden", "Why",
+         "En basit yöntem: ek donanım gerekmez, gecikme öngörülebilirdir. Çok hızlı cihazlarda "
+         "mantıklıdır.",
+         "The simplest method: no extra hardware, predictable latency. Reasonable for very "
+         "fast devices."),
+        ("Nasıl", "How",
+         "Döngü: durumu oku → hazır değilse tekrar oku → hazırsa veriyi kopyala → tekrar başa dön.",
+         "Loop: read status → if not ready, read again → if ready, copy the data → repeat."),
+        ("Maliyet", "Cost",
+         "Cihaz 400 µs meşgulse CPU 400 µs boyunca yoklama yapar: faydalı iş %0.",
+         "If the device is busy for 400 µs the CPU polls for 400 µs: 0 % useful work."),
+    ]),
+    "intr": ("Kesme", "Interrupt", [
+        ("Nedir", "What",
+         "Cihazın işi bitince CPU'ya bir sinyal (IRQ) göndermesi; CPU araya girip kısa bir "
+         "handler çalıştırır.",
+         "The device raises a signal (IRQ) when it is ready; the CPU interrupts itself, runs a "
+         "short handler and returns."),
+        ("Neden", "Why",
+         "CPU beklemez, bu sırada başka iş yapar. Yavaş ve seyrek olaylar için doğru seçimdir.",
+         "The CPU does not wait; it does other work meanwhile. The right choice for slow or "
+         "occasional events."),
+        ("Nasıl", "How",
+         "CPU komutu verir → işine döner → cihaz IRQ üretir → bağlam kaydedilir → ISR çalışır "
+         "(~5 µs) → bağlam geri yüklenir.",
+         "CPU issues the command → returns to work → device raises IRQ → context saved → ISR "
+         "runs (~5 µs) → context restored."),
+        ("Maliyet", "Cost",
+         "8 sektör × 5 µs + 5 µs komut = 45 µs; faydalı iş %89.",
+         "8 sectors × 5 µs + 5 µs to issue = 45 µs; 89 % useful work."),
+    ]),
+    "dma": ("DMA", "Direct Memory Access", [
+        ("Nedir", "What",
+         "Cihaz ile bellek arasında veriyi CPU'ya kopyalatmadan taşıyan ayrı bir denetleyici.",
+         "A separate controller that moves data between device and memory without the CPU "
+         "copying it."),
+        ("Neden", "Why",
+         "Blok aktarımında CPU'yu serbest bırakır; tek tek sektör yerine tek kesme ile bitirir.",
+         "It frees the CPU for bulk transfers and finishes with a single interrupt instead of "
+         "one per sector."),
+        ("Nasıl", "How",
+         "CPU adres + uzunluk + yön yazar → DMA taşır → bitince tek IRQ. CPU veriye hiç dokunmaz.",
+         "CPU writes address + length + direction → DMA moves the data → one IRQ at the end. "
+         "The CPU never touches the bytes."),
+        ("Maliyet", "Cost",
+         "10 µs kurulum + 5 µs ISR = 15 µs; faydalı iş %96.",
+         "10 µs setup + 5 µs ISR = 15 µs; 96 % useful work."),
+    ]),
+}
+
+
 def demo_io(key="w11_io"):
     c1, c2, c3, c4 = st.columns(4)
     mode = c1.selectbox(L("Mekanizma", "Mechanism"),
@@ -490,6 +717,8 @@ def demo_io(key="w11_io"):
     a.metric(L("Blok süresi", "Block time"), f"{total} µs")
     b.metric(L("CPU yükü", "CPU overhead"), f"{overhead:.0f} µs")
     c.metric(L("Faydalı CPU", "Useful CPU"), f"{util:.0f} %")
+    ck = "poll" if mode.startswith("Polling") else ("intr" if mode.startswith("Interrupt") else "dma")
+    def_card(*IO_DEFS[ck])
     st.caption(L("Video 5 ile aynı senaryo: 8 sector × 50 µs = 400 µs → polling %0, "
                  "interrupt %89, DMA %96.",
                  "Same scenario as video 5: 8 sectors × 50 µs = 400 µs → polling 0%, "
@@ -584,64 +813,93 @@ DISK_PARTS = {
         what_en="The spinning disk that holds the data magnetically.",
         move_tr="Spindle etrafında sabit açısal hızda döner; seek sırasında bile dönmeye devam eder.",
         move_en="Spins at constant angular speed around the spindle, even during a seek.",
-        params=[("Çap / Diameter", "3.5 in"), ("Devir / Speed", "5 400 – 15 000 RPM"),
-                ("Kaplama / Coating", "alüminyum veya cam + manyetik katman"),
-                ("Bir tur / One turn", "8.33 ms @ 7 200 RPM")]),
+        params=[
+            ("Çap", "Diameter", "3.5 inç", "3.5 inches"),
+            ("Devir", "Speed", "5 400 – 15 000 RPM", "5 400 – 15 000 RPM"),
+            ("Kaplama", "Coating", "alüminyum veya cam + manyetik katman",
+             "aluminium or glass + magnetic layer"),
+            ("Bir tur", "One turn", "7 200 RPM'de 8.33 ms", "8.33 ms at 7 200 RPM"),
+        ]),
     "spindle": dict(
         n=2, tr="Mil", en="Spindle",
         what_tr="Tüm tabakları taşıyan motor mili.",
         what_en="The motor shaft that carries all platters.",
         move_tr="Sabit hızla döner; hızı OS değiştiremez, disk kendi kendini yönetir.",
         move_en="Rotates at a fixed speed; the OS cannot change it.",
-        params=[("Devir / Speed", "7 200 RPM = 120 Hz"),
-                ("Bir tur / Revolution", "60 000 ÷ 7 200 = 8.33 ms"),
-                ("Ortalama bekleme / Avg wait", "yarım tur = 4.17 ms")]),
+        params=[
+            ("Devir", "Speed", "7 200 RPM = saniyede 120 tur", "7 200 RPM = 120 turns per second"),
+            ("Bir tur", "One revolution", "60 000 ÷ 7 200 = 8.33 ms", "60 000 ÷ 7 200 = 8.33 ms"),
+            ("Ortalama bekleme", "Average wait", "yarım tur = 4.17 ms", "half a turn = 4.17 ms"),
+        ]),
     "arm": dict(
         n=3, tr="Aktüatör kolu", en="Actuator arm",
         what_tr="Kafayı track'ler arasında taşıyan kol.",
         what_en="The arm that moves the head between tracks.",
-        move_tr="İçeri–dışarı hareket eder (radyal). Yanal hareket yoktur; bu yüzden her track değişimi bir seek maliyetidir.",
-        move_en="Moves in and out radially. There is no sideways motion, so every track change costs a seek.",
-        params=[("Ortalama seek / Average", "9 ms"), ("Tam strok / Full stroke", "15 ms"),
-                ("Yerleşme / Settle", "~0.5–1 ms"), ("Bağımlı olduğu şey", "mesafe / distance")]),
+        move_tr="İçeri–dışarı hareket eder (radyal). Yanal hareket yoktur; bu yüzden her track "
+                "değişimi bir seek maliyetidir.",
+        move_en="Moves in and out radially. There is no sideways motion, so every track change "
+                "costs a seek.",
+        params=[
+            ("Ortalama seek", "Average seek", "9 ms", "9 ms"),
+            ("Tam strok", "Full stroke", "15 ms (en içten en dışa)", "15 ms (innermost to outermost)"),
+            ("Yerleşme", "Settle", "~0.5–1 ms (hedefe oturma)", "~0.5–1 ms to settle on target"),
+            ("Neye bağlı", "Depends on", "mesafe — bu yüzden sıralama önemlidir",
+             "distance — which is why request order matters"),
+        ]),
     "head": dict(
         n=4, tr="Okuma-yazma kafası", en="Read/write head",
         what_tr="Bitleri okuyan ve yazan manyetik eleman; her yüzeyde bir tane.",
         what_en="The magnetic element that reads and writes bits; one per surface.",
-        move_tr="Yüzeyin 3–10 nm üstünde hava yastığında uçar, asla dokunmaz. Kolla birlikte radyal hareket eder.",
+        move_tr="Yüzeyin 3–10 nm üstünde hava yastığında uçar, asla dokunmaz. Kolla birlikte "
+                "radyal hareket eder.",
         move_en="Flies 3–10 nm above the surface and never touches it; moves radially with the arm.",
-        params=[("Yükseklik / Fly height", "3–10 nm"),
-                ("Adet / Count", "yüzey başına 1"),
-                ("Okuma / Read", "µs mertebesinde, manyetik direnç"),
-                ("Aşınma / Wear", "temas yok → mekanik aşınma yok")]),
+        params=[
+            ("Yükseklik", "Fly height", "3–10 nm", "3–10 nm"),
+            ("Adet", "Count", "yüzey başına 1 tane", "one per surface"),
+            ("Okuma", "Read", "µs mertebesinde, manyetik direnç", "microseconds, magnetoresistive"),
+            ("Aşınma", "Wear", "temas yok → mekanik aşınma yok", "no contact → no mechanical wear"),
+        ]),
     "track": dict(
         n=5, tr="Track (iz)", en="Track",
         what_tr="Kafanın izlediği eşmerkezli daire.",
         what_en="A concentric circle traced by the head.",
-        move_tr="Kafa bir track'e oturduğunda platter döner ama kafa aynı daire üzerinde kalır; track içinde kalmak yalnızca rotasyon maliyeti getirir.",
-        move_en="Once the head sits on a track, the platter spins but the head stays on that circle; staying on a track costs only rotation.",
-        params=[("Sector / track", "~1 000"), ("Track yoğunluğu", "1–2 Tb/in²"),
-                ("Erişim / Access", "kafa + dönüş"), ("Track değişimi", "seek")]),
+        move_tr="Kafa bir track'e oturduğunda platter döner ama kafa aynı daire üzerinde kalır; "
+                "track içinde kalmak yalnızca rotasyon maliyeti getirir.",
+        move_en="Once the head sits on a track, the platter spins but the head stays on that "
+                "circle; staying on a track costs only rotation.",
+        params=[
+            ("Sector / track", "Sectors per track", "~1 000", "~1 000"),
+            ("Track yoğunluğu", "Areal density", "1–2 Tb/in²", "1–2 Tb/in²"),
+            ("Erişim", "Access", "kafa konumu + dönüş", "head position + rotation"),
+            ("Track değişimi", "Changing track", "seek (9 ms ortalama)", "a seek (9 ms average)"),
+        ]),
     "sector": dict(
         n=6, tr="Sektör", en="Sector",
         what_tr="Track'in açısal dilimi; en küçük adreslenebilir birim.",
         what_en="An angular slice of a track; the smallest addressable unit.",
-        move_tr="Platter ile birlikte döner ve kafanın altından geçer. Bekleme süresi rotational latency'dir.",
+        move_tr="Platter ile birlikte döner ve kafanın altından geçer. Bekleme süresi rotational "
+                "latency'dir.",
         move_en="Rotates with the platter and passes under the head; the wait is rotational latency.",
-        params=[("Boyut / Size", "512 B (klasik) veya 4 KB"),
-                ("Süre / Time", "8.33 µs @ 1 000 sector/track"),
-                ("Ortalama bekleme", "4.17 ms (yarım tur)"),
-                ("Hata / Error", "ECC + spare sectors")]),
+        params=[
+            ("Boyut", "Size", "512 B (klasik) veya 4 KB", "512 B (classic) or 4 KB"),
+            ("Süre", "Time", "1 000 sector/track'te 8.33 µs", "8.33 µs at 1 000 sectors/track"),
+            ("Ortalama bekleme", "Average wait", "yarım tur = 4.17 ms", "half a turn = 4.17 ms"),
+            ("Hata koruması", "Error handling", "ECC + yedek sektörler", "ECC + spare sectors"),
+        ]),
     "cylinder": dict(
         n=7, tr="Silindir", en="Cylinder",
         what_tr="Tüm yüzeylerde aynı yarıçaptaki track'lerin kümesi.",
         what_en="The set of tracks at the same radius on every surface.",
-        move_tr="Silindir içinde kalmak yalnızca head değişimi (elektronik, ~0 ms) gerektirir; silindirden çıkmak seek'tir.",
-        move_en="Staying inside a cylinder only switches the head (electronic, ~0 ms); leaving it is a seek.",
-        params=[("Head sayısı / Heads", "16 → 16 track/silindir"),
-                ("Kapasite", "silindir × head × sector"),
-                ("Avantaj", "ardışık okumada seek yok"),
-                ("Örnek / Example", "C=12, H=3, S=60")]),
+        move_tr="Silindir içinde kalmak yalnızca head değişimi (elektronik, ~0 ms) gerektirir; "
+                "silindirden çıkmak seek'tir.",
+        move_en="Staying inside a cylinder only switches the head (electronic, ~0 ms); leaving "
+                "it is a seek.",
+        params=[
+            ("Head sayısı", "Heads", "16 head → silindirde 16 track", "16 heads → 16 tracks per cylinder"),
+            ("Kapasite", "Capacity", "silindir × head × sector", "cylinders × heads × sectors"),
+            ("Avantaj", "Advantage", "ardışık okumada seek yok", "no seek in sequential reads"),
+            ("Örnek", "Example", "C=12, H=3, S=60", "C=12, H=3, S=60"),
+        ]),
 }
 
 
@@ -771,11 +1029,141 @@ def demo_disk(key="w11_disk"):
                     f"{note(d['move_tr'], d['move_en'])}", unsafe_allow_html=True)
         if part == "cylinder":
             st.markdown(_cylinder_inset(), unsafe_allow_html=True)
-        rows = "".join(f"<tr><td style='padding:5px 8px;color:{MUTED};font-size:.88rem'>"
-                       f"{a}</td><td style='padding:5px 8px;font-weight:600;font-size:.9rem'>"
-                       f"{b}</td></tr>" for a, b in d["params"])
-        st.markdown(f"<table style='width:100%;border-collapse:collapse;margin-top:6px'>"
-                    f"{rows}</table>", unsafe_allow_html=True)
+        param_table(d["params"])
+
+
+RAID_LEVELS = {
+    "0": dict(
+        cap="100 %", surv="0", pen="1",
+        what_tr="Şeritleme: dosya parçalara bölünür, parçalar sırayla disklere dağıtılır.",
+        what_en="Striping: the file is split and the chunks are spread across disks in turn.",
+        why_tr="Kapasitenin tamamı kullanılır ve okuma/yazma paralel olduğu için hızlıdır. "
+               "Ama tek disk ölürse tüm şerit gider.",
+        why_en="Full capacity and parallel reads/writes make it fast — but one dead disk "
+               "destroys every stripe.",
+        use_tr="Geçici veri, render/scratch alanı, hızın güvenlikten önemli olduğu yerler.",
+        use_en="Scratch space, rendering, anywhere speed beats safety.",
+        disks=[[("A1", "d"), ("A3", "d")], [("A2", "d"), ("A4", "d")]]),
+    "1": dict(
+        cap="50 %", surv="1", pen="2",
+        what_tr="Aynalama: her blok iki diske birden yazılır.",
+        what_en="Mirroring: every block is written to two disks.",
+        why_tr="Bir disk ölürse diğeri aynen devam eder; okuma iki kopyadan birinden yapılır. "
+               "Bedeli: kapasitenin yarısı.",
+        why_en="If one disk dies the other carries on; reads come from either copy. "
+               "The cost is half the capacity.",
+        use_tr="Küçük ama kritik diskler: boot, veritabanı log'u, işletim sistemi.",
+        use_en="Small but critical volumes: boot, database logs, the OS itself.",
+        disks=[[("A1", "d"), ("A2", "d"), ("A3", "d")],
+               [("A1", "m"), ("A2", "m"), ("A3", "m")]]),
+    "5": dict(
+        cap="(n−1)/n", surv="1", pen="4",
+        what_tr="Şeritleme + her satırda bir parite bloğu; parite diski satır satır değişir.",
+        what_en="Striping plus one parity block per row; the parity rotates across disks.",
+        why_tr="Tek disk kaybına dayanır, kapasitenin yalnızca 1/n'ini pariteye ayırır. "
+               "Küçük yazma 4 I/O'ya çıkar.",
+        why_en="Survives one disk while spending only 1/n of capacity on parity. "
+               "A small write costs 4 I/Os.",
+        use_tr="Genel amaçlı sunucu depolaması: dosya sunucusu, web sunucusu.",
+        use_en="General-purpose server storage: file and web servers.",
+        disks=[[("A1", "d"), ("B1", "d"), ("P3", "p"), ("D1", "d")],
+               [("A2", "d"), ("P2", "p"), ("C1", "d"), ("D2", "d")],
+               [("P1", "p"), ("B2", "d"), ("C2", "d"), ("P4", "p")]]),
+    "10": dict(
+        cap="50 %", surv="ayna başına 1", pen="2",
+        what_tr="Önce aynala, sonra şeritle: RAID 1 çiftleri üzerine RAID 0.",
+        what_en="Mirror first, then stripe: RAID 0 on top of RAID 1 pairs.",
+        why_tr="En iyi okuma performansı + disk kaybına dayanıklılık; kapasitenin yarısı gider.",
+        why_en="Best read performance plus fault tolerance, at half the capacity.",
+        use_tr="Veritabanı sunucuları, yüksek IOPS gereken kritik iş yükleri.",
+        use_en="Database servers and critical high-IOPS workloads.",
+        disks=[[("A1", "d"), ("A3", "d")], [("A1", "m"), ("A3", "m")],
+               [("A2", "d"), ("A4", "d")], [("A2", "m"), ("A4", "m")]]),
+}
+
+
+def _raid_diagram(level):
+    d = RAID_LEVELS[level]
+    cols = []
+    for i, disk in enumerate(d["disks"]):
+        cells = []
+        for label, kind in disk:
+            bg = {"d": "#DBE7FB", "m": "#DCF3E4", "p": "#FCEBC8"}[kind]
+            fg = {"d": ACCENT, "m": GREEN, "p": AMBER}[kind]
+            cells.append(f"<div style='height:30px;margin:4px 0;border-radius:6px;"
+                         f"background:{bg};color:{fg};font-weight:700;font-size:.8rem;"
+                         f"display:flex;align-items:center;justify-content:center'>{label}</div>")
+        cols.append(
+            f"<div style='flex:1;min-width:64px'><div style='font-size:.72rem;color:{MUTED};"
+            f"text-align:center;margin-bottom:2px'>D{i}</div>{''.join(cells)}</div>")
+    st.markdown(f"<div style='display:flex;gap:10px;margin:6px 0 4px 0'>{''.join(cols)}</div>"
+                f"<div style='font-size:.78rem;color:{MUTED}'>"
+                f"{L('mavi = veri · sarı = parite · yeşil = ayna kopyası', 'blue = data · amber = parity · green = mirror copy')}"
+                f"</div>", unsafe_allow_html=True)
+
+
+def demo_raid_levels(key="w11_raidlv"):
+    st.markdown(L("RAID bir kısaltmadır: **R**edundant **A**rray of **I**ndependent **D**isks. "
+                  "Amacı tek diskin üç sınırını (yavaş, küçük, ölümlü) birlikte aşmaktır.",
+                  "RAID is an acronym: **R**edundant **A**rray of **I**ndependent **D**isks. "
+                  "Its purpose is to overcome three limits of one disk: slow, small, mortal."))
+
+    levels = list(RAID_LEVELS)
+    lv = st.pills(L("Bir seviyeye tıklayın", "Click a level"), levels,
+                  format_func=lambda k: f"RAID {k}", default="5", key=f"{key}_lv")
+    lv = lv or "5"
+    d = RAID_LEVELS[lv]
+
+    left, right = st.columns([3, 2])
+    with left:
+        _raid_diagram(lv)
+        st.markdown(f"**{L('Ne yapar', 'What it does')}:** "
+                    f"{note(d['what_tr'], d['what_en'])}", unsafe_allow_html=True)
+    with right:
+        param_table([
+            (L("Kapasite", "Capacity"), "", d["cap"], d["cap"]),
+            (L("Kaç disk", "Survives"), "", d["surv"], d["surv"]),
+            (L("Yazma cezası", "Write penalty"), "", d["pen"], d["pen"]),
+        ])
+
+    st.markdown(f"**{L('Neden var', 'Why it exists')}:** "
+                f"{note(d['why_tr'], d['why_en'])}", unsafe_allow_html=True)
+    st.markdown(f"**{L('Nerede kullanılır', 'Where it is used')}:** "
+                f"{note(d['use_tr'], d['use_en'])}", unsafe_allow_html=True)
+
+    st.markdown(L(
+        "**Seviyelerin karşılaştırması** (n = disk sayısı)",
+        "**Comparing the levels** (n = number of disks)"))
+    rows = "".join(
+        f"<tr><td style='padding:5px 8px;font-weight:700'>RAID {k}</td>"
+        f"<td style='padding:5px 8px'>{v['cap']}</td>"
+        f"<td style='padding:5px 8px;white-space:nowrap'>{v['surv']}</td>"
+        f"<td style='padding:5px 8px'>{v['pen']}</td>"
+        "</tr>"
+        for k, v in RAID_LEVELS.items())
+    st.markdown(
+        f"<table style='width:100%;border-collapse:collapse;font-size:.9rem'>"
+        f"<tr><th style='text-align:left;padding:4px 8px;font-size:.78rem;color:{MUTED}'>"
+        f"{L('seviye', 'level')}</th>"
+        f"<th style='text-align:left;padding:4px 8px;font-size:.78rem;color:{MUTED}'>"
+        f"{L('kapasite', 'capacity')}</th>"
+        f"<th style='text-align:left;padding:4px 8px;font-size:.78rem;color:{MUTED}'>"
+        f"{L('dayanır', 'survives')}</th>"
+        f"<th style='text-align:left;padding:4px 8px;font-size:.78rem;color:{MUTED}'>"
+        f"{L('yazma cezası', 'write penalty')}</th></tr>{rows}</table>",
+        unsafe_allow_html=True)
+    st.caption(L("RAID 6 bu listede yok: iki parite bloğu kullanır, 2 disk kaybına dayanır, "
+                 "küçük yazma cezası 6'dır.",
+                 "RAID 6 is not in the list: two parity blocks, survives 2 disks, small-write "
+                 "penalty 6."))
+
+
+def demo_raid_all(key="w11_raid"):
+    demo_raid_levels(f"{key}_lv")
+    st.divider()
+    st.markdown("**" + L("Parite nasıl hesaplanır? Bit bit XOR",
+                         "How is parity computed? Bit by bit with XOR") + "**")
+    demo_raid(f"{key}_bits")
 
 
 # ------------------------------------------------------------------ slides
@@ -793,7 +1181,7 @@ SLIDES = [
           "seek yapar; dağıtırsanız <b>on altı</b> kez. Donanım aynı, yalnızca yerleşim farklı.</p>",
           "<p>A 64 KB file is sixteen 4 KB blocks. Read them contiguously and the head seeks "
           "once; scatter them and it seeks sixteen times. Same hardware, different layout.</p>",
-          terms=["Seek", "Rotational latency", "Transfer"], demo="disk", video="v1",
+          terms=["Seek", "Rotational latency", "Transfer"], defs=DEF_HDD, demo="disk", video="v1",
           say_tr=["Tahtaya iki çubuk çizin: 14 ms ve 212 ms. Soru: aynı dosya, aynı disk — fark nerede? "
                   "Cevabı vermeyin; üç maliyeti gösterene kadar bekletin."],
           say_en=["Draw two bars: 14 ms and 212 ms. Ask where the difference comes from; do not answer yet."]),
@@ -849,7 +1237,8 @@ SLIDES = [
           "güncellenemez: kontrolcü başka yere yazar ve <b>FTL</b>'yi günceller.</p>",
           "<p>Pages (4 KB) are read and written; blocks (256 KB, 64 pages) are erased. A page "
           "cannot be rewritten in place: the controller writes elsewhere and updates the <b>FTL</b>.</p>",
-          terms=["FTL", "Garbage collection", "Write amplification"], demo="flash", video="v3"),
+          terms=["FTL", "Garbage collection", "Write amplification"], defs=DEF_SSD,
+          demo="flash", video="v3"),
     slide("FLASH · ÇÖP TOPLAMA / GC",
           "Garbage collection ve write amplification",
           "Garbage collection and write amplification",
@@ -865,7 +1254,7 @@ SLIDES = [
           "XOR kendi tersidir; bu yüzden kayıp blok kalanlardan kurulabilir.</p>",
           "<p>Striping buys throughput, mirroring buys safety, parity buys safety at a lower "
           "capacity cost. XOR is its own inverse, so a lost block can be rebuilt.</p>",
-          terms=["RAID", "Parity"], demo="raid", video="v4",
+          terms=["RAID", "Parity"], defs=DEF_RAID, demo="raidall", video="v4",
           qa=[("RAID 5'te küçük yazma neden 4 I/O?",
                "Eski veri + eski parite okunur, yeni veri + yeni parite yazılır.",
                "Why does a small write cost 4 I/Os on RAID 5?",
@@ -877,7 +1266,7 @@ SLIDES = [
           "handler ister, DMA tek kurulum ve tek bitiş interrupt'ıyla toplu taşır.</p>",
           "<p>The device is tens of thousands of times slower than the CPU. Polling burns the CPU, "
           "interrupts cost a handler per event, DMA needs one setup and one completion interrupt.</p>",
-          demo="io", video="v5",
+          defs=DEF_USB, demo="io", video="v5",
           qa=[("DMA interrupt'ları kaldırır mı?",
                "Hayır: bitiş, hatalar ve sıradaki istek hâlâ interrupt ile bildirilir.",
                "Does DMA remove interrupts?",
@@ -904,8 +1293,8 @@ SLIDES = [
           say_en=["Ask these four orally; the answers are V1, V2, V3 and V5."]),
 ]
 
-DEMOS = {"disk": demo_disk, "access": demo_access, "sched": demo_scheduling, "flash": demo_flash,
-         "raid": demo_raid, "io": demo_io}
+DEMOS = {"disk": demo_disk, "access": demo_access, "sched": demo_scheduling,
+         "flash": demo_flash, "raid": demo_raid, "raidall": demo_raid_all, "io": demo_io}
 
 
 # ------------------------------------------------------------------ deck
@@ -923,6 +1312,8 @@ def render_deck():
         st.markdown(f"<div style='color:{MUTED};font-size:1.05rem;font-weight:600;"
                     f"margin-top:-.6rem'>{s['title_en']}</div>", unsafe_allow_html=True)
     st.markdown(body(s["body_tr"], s["body_en"]), unsafe_allow_html=True)
+    if s.get("defs"):
+        def_card(*s["defs"])
     render_terms(s.get("terms"))
 
     if s.get("demo"):
@@ -1036,10 +1427,12 @@ def render():
         render_youtube("tab2_vru", YT["vrushali"][1], YT["vrushali"][0], YT["vrushali"][2])
     with tabs[3]:
         st.subheader(L("Sayfa yaz, blok sil, çöp topla", "Write a page, erase a block, collect garbage"))
+        def_card(*DEF_SSD)
         demo_flash("tab3")
     with tabs[4]:
-        st.subheader(L("XOR ile parite ve kurtarma", "Parity and recovery with XOR"))
-        demo_raid("tab4")
+        st.subheader(L("RAID seviyeleri, parite ve kurtarma",
+                       "RAID levels, parity and recovery"))
+        demo_raid_all("tab4")
     with tabs[5]:
         st.subheader(L("CPU kimin için bekliyor?", "What is the CPU waiting for?"))
         demo_io("tab5")
