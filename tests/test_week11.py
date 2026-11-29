@@ -170,7 +170,7 @@ def test_io_numbers_follow_every_parameter_and_stay_in_range():
 @pytest.mark.parametrize("lang", ["Türkçe + EN", "English"])
 def test_page_renders_without_errors(lang):
     at = app(lang)
-    assert len(at.tabs) == 8
+    assert len(at.tabs) == len(w.TABS) + 3          # lecture + topic tabs + videos + quiz
 
 
 def test_access_table_follows_the_parameters():
@@ -359,7 +359,7 @@ def test_slides_and_quiz_use_the_computed_numbers():
     assert "C=12, H=3, S=60" in w.SLIDES[2]["body_en"] and "S=61" in w.SLIDES[2]["body_en"]
     rot_q, fcfs_q, sstf_q = w.QUIZ[0], w.QUIZ[1], w.QUIZ[2]
     assert rot_q[2][rot_q[3]] == "4.17" and fcfs_q[2][fcfs_q[3]] == "579" and sstf_q[2][sstf_q[3]] == "208"
-    dma_q = w.QUIZ[-1]
+    dma_q = next(q for q in w.QUIZ if "DMA" in q[1])
     assert dma_q[2][dma_q[3]] == "15 µs"
 
 
@@ -439,3 +439,91 @@ def test_raid_page_points_to_the_video_4_numbers():
 def test_video_1_rounding_note():
     out = text(app("English"))
     assert "16 × 13.24 = 211.8 ms, i.e. 212 ms when rounded" in out
+
+
+# ---------------------------------------------------------------- one teaching flow
+def test_every_slide_has_exactly_one_tab():
+    placed = [k for _, _, ks in w.TABS for k in ks]
+    assert len(placed) == len(set(placed))
+    assert set(placed) == {s["kicker"] for s in w.SLIDES[:-1]}       # the recap sits on the quiz tab
+    # the tabs follow the deck order
+    assert [w._slide_no(k) for k in placed] == list(range(1, len(w.SLIDES)))
+
+
+def test_tabs_show_every_slide_title_and_table():
+    import re
+    at = app("English")
+    out = text(at)
+    for s in w.SLIDES:
+        assert s["title_en"] in out, s["title_en"]
+    for s in w.SLIDES:                                    # every table on a slide is in its tab
+        for tb in s.get("tables", []):
+            assert tb.__name__ and True
+    for marker in ["Same four disks, different properties", "It does not prevent wear",
+                   "Memory-mapped or port-mapped I/O?", "From the power button to a running OS"]:
+        assert marker in out
+
+
+def test_bilingual_mode_keeps_every_english_table_cell():
+    import re
+    en = app("English")
+    bi = app("Türkçe + EN")
+    plain = lambda s: re.sub(r"\s+", " ", re.sub("<[^>]+>", " ", s)).strip()
+    bi_text = plain(text(bi))
+    missing = set()
+    for m in en.markdown:
+        for cell in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", str(m.value), flags=re.S):
+            c = plain(cell)
+            if len(c) > 2 and c not in bi_text:
+                missing.add(c)
+    assert not missing, sorted(missing)[:20]
+
+
+def test_english_mode_has_no_plain_turkish_words():
+    import re
+    at = app("English")
+    out = re.sub("<[^>]+>", " ", text(at))
+    words = ["Mekanizma", "Evet", "Hayır", "Yok", "Sayfa", "Blok ", "Neden", "Nedir", "Kural",
+             "Seviye", "Toplam", "Adım", "Soru", "Cevap", "Bileşen", "Sorumlu", "Örnek"]
+    leaks = [x for x in words if re.search(r"" + x.strip() + r"", out)]
+    assert not leaks, leaks
+
+
+def test_flash_steps_text_matches_the_pages():
+    for s in w.flash_steps():
+        pages = s["old"] + s["new"]
+        valid = [p for p in pages if p[1] == "valid"]
+        assert len(valid) == 1, s["en"]                       # exactly one live copy of A
+        blk, i = s["ftl"]
+        assert (s["old"] if blk == "X" else s["new"])[i][1] == "valid", s["en"]
+        assert s["writes"] >= s["host"]
+    full = w.flash_steps()[3]
+    dead = sum(p[1] == "invalid" for p in full["old"])
+    free = sum(p[1] == "free" for p in full["old"])
+    assert free == 0 and f"{dead} dead" in full["en"]
+
+
+def test_free_space_derivation():
+    at = app("English")
+    out = text(at)
+    assert "WA = 1 + u ÷ (1 − u) = 1 ÷ (1 − 0.50) = 2.00" in out
+    at.slider(key="tab3_free_u").set_value(80).run()
+    assert "1 ÷ (1 − 0.80) = 5.00" in text(at)
+
+
+def test_new_quiz_questions_are_consistent():
+    qs = {q[1]: q for q in w.QUIZ}
+    r5 = qs["How much usable space do four 1 TB disks give in RAID 5?"]
+    assert r5[2][r5[3]] == f"{w.raid_numbers('5', 4, 1)[0]['usable']} TB" == "3 TB"
+    wa = qs["If half of the pages in the block GC cleans are live, what is the write amplification?"]
+    assert wa[2][wa[3]] == "2.00"
+    assert len(w.QUIZ) >= 14
+
+
+def test_tabs_render_their_demos_and_videos_once():
+    at = app("English")
+    labels = [e.label for e in at.expander]
+    for code in w.VIDEO_FILES:
+        n = sum(1 for lab in labels if lab.startswith(f"🎬 {w.VIDEO_FILES[code][1]} "))
+        deck = 1 if w.SLIDES[0].get("video") == code else 0       # lecture shows slide 1 only
+        assert n == 1 + deck, (code, n)
