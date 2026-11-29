@@ -188,6 +188,7 @@ def test_access_table_follows_the_parameters():
                      f"{t['seq']:.1f} ms", f"{t['rnd']:.1f} ms", "one 16 KB block"]:
         assert expected in after, expected
     assert "60 000 ÷ 15 000" in after
+    assert "one revolution ÷ 2 = 4.00 ÷ 2" in after        # the 4 is named as the row above
     assert "Different from video 1" in after
     assert "video (16 blocks): 211.8 ms" in after        # the reference is shown next to the new value
     assert "video: 13.24 ms" in after
