@@ -381,13 +381,23 @@ def demo_access(key="w11_access"):
                     "</th><th style='text-align:left;padding:4px 8px;font-size:.78rem;color:#64748B'>"
                     + L("neden", "why") + "</th></tr>" + "".join(html) + "</table>",
                     unsafe_allow_html=True)
+        raw = seek + rot + transfer
         st.caption(L(
-            "Not: toplam, gösterilen (2 ondalığa yuvarlanmış) bileşenlerin toplamıdır: "
-            "9.00 + 4.17 + 0.07 = 13.24 ms. Ham değerlerle 13.233 ms çıkar.",
-            "Note: the total is the sum of the displayed (2-decimal) components: "
-            "9.00 + 4.17 + 0.07 = 13.24 ms. Raw values give 13.233 ms."))
-        st.caption(L("Video 1 ile aynı referans disk: 7 200 RPM, 9 ms seek, 1 000 sector/track.",
-                     "Same reference drive as video 1: 7 200 RPM, 9 ms seek, 1 000 sectors/track."))
+            f"Not: toplam, gösterilen (2 ondalığa yuvarlanmış) bileşenlerin toplamıdır: "
+            f"{seek:.2f} + {rot:.2f} + {transfer:.2f} = {total:.2f} ms. "
+            f"Ham değerlerle {raw:.3f} ms çıkar.",
+            f"Note: the total is the sum of the displayed (2-decimal) components: "
+            f"{seek:.2f} + {rot:.2f} + {transfer:.2f} = {total:.2f} ms. "
+            f"Raw values give {raw:.3f} ms."))
+        if (rpm, round(seek, 1), spt) == (7200, 9.0, 1000):
+            st.caption(L("Video 1 ile aynı referans disk: 7 200 RPM, 9 ms seek, 1 000 sector/track.",
+                         "Same reference drive as video 1: 7 200 RPM, 9 ms seek, 1 000 sectors/track."))
+        else:
+            st.caption(L(
+                f"Video 1'den farklı ayarlar: {rpm:,} RPM, {seek:.1f} ms seek, {spt:,} sector/track — "
+                f"bu yüzden sayılar video ile aynı değil.",
+                f"Different from video 1: {rpm:,} RPM, {seek:.1f} ms seek, {spt:,} sectors/track — "
+                f"so the numbers differ from the clip.").replace(",", " "))
 
 
 # ------------------------------------------------------------------ 2 scheduling
@@ -783,6 +793,28 @@ def render_terms(keys):
 
 
 # ------------------------------------------------------------------ videos
+def _player(code, key, caption=None):
+    """Player + subtitle download, no extra toggle."""
+    stem, title, dur, sub = VIDEO_FILES[code]
+    f = VIDEO_DIR / f"{stem}.mp4"
+    if not f.exists():
+        st.info(L(f"Video bulunamadı: {f}", f"Video not found: {f}"))
+        return
+    st.video(str(f))
+    srt = f.with_suffix(".srt")
+    if srt.exists():
+        with open(srt, "rb") as fh:
+            st.download_button("SRT · " + (caption or title), fh.read(),
+                               file_name=srt.name, key=f"dl_{key}_{code}")
+
+
+def video_block(code, key, expanded=False):
+    """Collapsible but visible player row (not buried in the instructor panel)."""
+    _stem, title, dur, sub = VIDEO_FILES[code]
+    with st.expander(f"🎬 {title} · {dur} — {sub}", expanded=expanded):
+        _player(code, key, caption=title)
+
+
 def render_video(code, key, label=None):
     stem, title, dur, sub = VIDEO_FILES[code]
     f = VIDEO_DIR / f"{stem}.mp4"
@@ -791,12 +823,7 @@ def render_video(code, key, label=None):
         st.info(L(f"Video bulunamadı: {f}", f"Video not found: {f}"))
         return
     if st.toggle(f"▶ {caption}", key=f"vid_{key}_{code}"):
-        st.video(str(f))
-        srt = f.with_suffix(".srt")
-        if srt.exists():
-            with open(srt, "rb") as fh:
-                st.download_button("SRT", fh.read(), file_name=srt.name,
-                                   key=f"dl_{key}_{code}")
+        _player(code, key, caption=title)
 
 
 def render_youtube(key, title, url, sub):
@@ -1320,6 +1347,9 @@ def render_deck():
         st.markdown("<div class='demo-label'>LIVE DEMO · CANLI DEMO</div>", unsafe_allow_html=True)
         DEMOS[s["demo"]](key=f"deck{i}")
 
+    if s.get("video"):
+        video_block(s["video"], f"deck{i}")
+
     if s.get("yt"):
         y = YT[s["yt"]]
         st.markdown("**" + L("Harici anlatım", "External explainer") + "**")
@@ -1332,8 +1362,6 @@ def render_deck():
                 tr = (s.get("say_tr") or [""])[idx] if idx < len(s.get("say_tr", [])) else ""
                 en = (s.get("say_en") or [""])[idx] if idx < len(s.get("say_en", [])) else ""
                 st.markdown(f"- {note(tr, en)}", unsafe_allow_html=True)
-        if s.get("video"):
-            render_video(s["video"], f"deck{i}")
         for q_tr, a_tr, q_en, a_en in s.get("qa", []):
             st.markdown(f"**{L('Soru', 'Q')}:** {note(q_tr, q_en)}", unsafe_allow_html=True)
             st.markdown(f"**{L('Cevap', 'A')}:** {note(a_tr, a_en)}", unsafe_allow_html=True)
@@ -1416,9 +1444,11 @@ def render():
         render_deck()
     with tabs[1]:
         st.subheader(L("Bir 4 KB okuma neden 13 ms?", "Why does a 4 KB read cost 13 ms?"))
+        video_block("v1", "tab1")
         demo_access("tab1")
     with tabs[2]:
         st.subheader(L("Altı politika, tek kuyruk", "Six policies, one queue"))
+        video_block("v2", "tab2")
         demo_scheduling("tab2")
         st.divider()
         st.markdown("**" + L("Harici anlatımlar (slayt 19–21)",
@@ -1427,14 +1457,17 @@ def render():
         render_youtube("tab2_vru", YT["vrushali"][1], YT["vrushali"][0], YT["vrushali"][2])
     with tabs[3]:
         st.subheader(L("Sayfa yaz, blok sil, çöp topla", "Write a page, erase a block, collect garbage"))
+        video_block("v3", "tab3")
         def_card(*DEF_SSD)
         demo_flash("tab3")
     with tabs[4]:
         st.subheader(L("RAID seviyeleri, parite ve kurtarma",
                        "RAID levels, parity and recovery"))
+        video_block("v4", "tab4")
         demo_raid_all("tab4")
     with tabs[5]:
         st.subheader(L("CPU kimin için bekliyor?", "What is the CPU waiting for?"))
+        video_block("v5", "tab5")
         demo_io("tab5")
     with tabs[6]:
         st.subheader(L("Altı klip · toplam 20 dk", "Six clips · 20 min total"))
