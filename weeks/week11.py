@@ -1907,6 +1907,12 @@ _X = lba_to_chs(**CHS_REF)
 _IO = {m: io_numbers(m, *IO_REF.values()) for m in IO_MODES}
 
 
+def _cell(tr, en):
+    if en_only():
+        return en
+    return f"{tr}<br><span style='color:#94A3B8;font-style:italic'>EN: {en}</span>"
+
+
 def _tbl(head, rows, widths=("34%", "33%", "33%")):
     th = "".join(
         f"<th style='text-align:left;padding:5px 8px;font-size:.74rem;color:{MUTED};"
@@ -1914,54 +1920,56 @@ def _tbl(head, rows, widths=("34%", "33%", "33%")):
     body = "".join(
         "<tr>" + "".join(
             f"<td style='padding:5px 8px;font-size:.84rem;vertical-align:top;"
-            f"border-bottom:1px solid #E2E8F0'>{c}</td>" for c in row) + "</tr>"
+            f"border-bottom:1px solid #E2E8F0'>{_cell(tr, en)}</td>" for tr, en in row)
+        + "</tr>"
         for row in rows)
     return ("<table style='width:100%;border-collapse:collapse;margin:6px 0 10px 0'>"
             f"<thead><tr>{th}</tr></thead><tbody>{body}</tbody></table>")
 
 
-def _pair(tr, en):
-    return f"{tr}<br><span style='color:#94A3B8;font-style:italic'>{en}</span>"
+def _tbl_hdd_ssd():
+    rows = [
+        (("Fiziksel yapı", "Physical structure"), ("Mekanik", "Mechanical"),
+         ("Elektronik — NAND flash", "Electronic — NAND flash")),
+        (("Seek", "Seek"), ("Var", "Yes"), ("Mekanik seek yok", "No mechanical seek")),
+        (("Rotalasyon", "Rotation"), ("Var", "Yes"), ("Yok", "None")),
+        (("Rastgele erişim", "Random access"), ("Görece yavaş", "Comparatively slow"),
+         ("Hızlı", "Fast")),
+        (("Üzerine yazma", "Overwrite"), ("Aynı konuma yazabilir", "Can write in place"),
+         ("Genellikle yeni sayfaya yazar", "Usually writes a new page")),
+        (("Yazmadan önce silme", "Erase before write"), ("Gerekmez", "Not needed"),
+         ("Gerekir", "Required")),
+        (("Garbage collection", "Garbage collection"), ("NAND tipi GC yok", "No NAND GC"),
+         ("Gerekir", "Required")),
+        (("Write amplification", "Write amplification"), ("Yok", "None"), ("Var", "Yes")),
+        (("Fiziksel aşınma", "Physical wear"), ("Mekanik parçalar", "Mechanical parts"),
+         ("Sınırlı P/E döngüsü", "Limited P/E cycles")),
+        (("Wear leveling", "Wear levelling"), ("Gerekmez", "Not needed"),
+         ("Gerekir", "Required")),
+        (("Enerji", "Energy"), ("Genellikle daha yüksek", "Usually higher"),
+         ("Genellikle daha düşük", "Usually lower")),
+        (("Maliyet / GB", "Cost per GB"), ("Genellikle daha düşük", "Usually lower"),
+         ("Genellikle daha yüksek", "Usually higher")),
+    ]
+    return _tbl(["", "HDD", "SSD"], rows)
 
 
-_TBL_HDD_SSD = _tbl(
-    ["", "HDD", "SSD"],
-    [(("Fiziksel yapı", "Physical structure"), ("Mekanik", "Mechanical"),
-      ("Elektronik — NAND flash", "Electronic — NAND flash")),
-     (("Seek", "Seek"), ("Var", "Yes"), ("Mekanik seek yok", "No mechanical seek")),
-     (("Rotation", "Rotation"), ("Var", "Yes"), ("Yok", "None")),
-     (("Rastgele erişim", "Random access"), ("Görece yavaş", "Comparatively slow"),
-      ("Hızlı", "Fast")),
-     (("Üzerine yazma", "Overwrite"), ("Aynı konuma yazabilir", "Can write in place"),
-      ("Genellikle yeni sayfaya yazar", "Usually writes a new page")),
-     (("Yazmadan önce silme", "Erase before write"), ("Gerekmez", "Not needed"),
-      ("Gerekir", "Required")),
-     (("Garbage collection", "Garbage collection"), ("NAND tipi GC yok", "No NAND GC"),
-      ("Gerekir", "Required")),
-     (("Write amplification", "Write amplification"), ("Yok", "None"), ("Var", "Yes")),
-     (("Fiziksel aşınma", "Physical wear"), ("Mekanik parçalar", "Mechanical parts"),
-      ("Sınırlı P/E döngüsü", "Limited P/E cycles")),
-     (("Wear leveling", "Wear levelling"), ("Gerekmez", "Not needed"), ("Gerekir", "Required")),
-     (("Enerji", "Energy"), ("Genellikle daha yüksek", "Usually higher"),
-      ("Genellikle daha düşük", "Usually lower")),
-     (("Maliyet / GB", "Cost per GB"), ("Genellikle daha düşük", "Usually lower"),
-      ("Genellikle daha yüksek", "Usually higher"))])
-
-_TBL_SSD_MECH = _tbl(
-    ["Problem · Problem", "Mekanizma · Mechanism"],
-    [(("Sayfanın üzerine doğrudan yazılamaması", "A page cannot be written in place"),
-      ("Out-of-place write", "Out-of-place write")),
-     (("Fiziksel adresin sürekli değişmesi", "The physical address keeps changing"),
-      ("FTL", "FTL")),
-     (("Ölü sayfaların alan kaplaması", "Dead pages hold space"),
-      ("Garbage collection", "Garbage collection")),
-     (("Gereksiz verinin taşınması", "Pointless copying of freed data"),
-      ("TRIM", "TRIM")),
-     (("Hücrelerin sınırlı yazma/silme ömrü", "Cells have limited erase cycles"),
-      ("Wear levelling", "Wear levelling")),
-     (("Temizlik için boş alan ihtiyacı", "Cleaning needs spare space"),
-      ("Over-provisioning", "Over-provisioning"))],
-    widths=("62%", "38%"))
+def _tbl_ssd_mech():
+    rows = [
+        (("Sayfanın üzerine doğrudan yazılamaması", "A page cannot be written in place"),
+         ("Out-of-place write", "Out-of-place write")),
+        (("Fiziksel adresin sürekli değişmesi", "The physical address keeps changing"),
+         ("FTL", "FTL")),
+        (("Ölü sayfaların alan kaplaması", "Dead pages hold space"),
+         ("Garbage collection", "Garbage collection")),
+        (("Gereksiz verinin taşınması", "Pointless copying of freed data"),
+         ("TRIM", "TRIM")),
+        (("Hücrelerin sınırlı yazma/silme ömrü", "Cells have limited erase cycles"),
+         ("Wear levelling", "Wear levelling")),
+        (("Temizlik için boş alan ihtiyacı", "Cleaning needs spare space"),
+         ("Over-provisioning", "Over-provisioning")),
+    ]
+    return _tbl(["Problem · Problem", "Mekanizma · Mechanism"], rows, widths=("62%", "38%"))
 
 
 SLIDES = [
@@ -2072,7 +2080,7 @@ SLIDES = [
           "As free space shrinks, GC fires more often: each write copies live pages, so latency "
           "and wear climb. That is why SSDs reserve <b>over-provisioning</b> and why write-heavy "
           "systems should keep free space.</p>",
-          demo="free", video="v3", tables=[_TBL_SSD_MECH],
+          demo="free", video="v3", tables=[_tbl_ssd_mech],
           qa=[("Dolu SSD neden yavaşlar?",
                "Boş sayfa kalmadığında her yazma önce GC'yi tetikler; GC canlı sayfaları kopyalar, "
                "yani ek yazma ve gecikme üretir.",
@@ -2095,7 +2103,7 @@ SLIDES = [
           "cannot be updated in place; space is reclaimed by GC and cells only take so many erases.</p>"
           "<p>Newer and faster is not better on every axis: this is an <b>engineering trade-off</b>. "
           "A technology's solution brings new problems that need new mechanisms.</p>",
-          tables=[_TBL_HDD_SSD],
+          tables=[_tbl_hdd_ssd],
           terms=["Seek", "Rotational latency", "FTL", "Garbage collection",
                  "Write amplification"]),
     slide("FLASH · NEDEN BÖYLE? / WHY",
@@ -2260,7 +2268,7 @@ def render_deck():
         video_block(s["video"], f"deck{i}")
 
     for t in s.get("tables", []):
-        st.markdown(t, unsafe_allow_html=True)
+        st.markdown(t() if callable(t) else t, unsafe_allow_html=True)
 
     if s.get("yt"):
         y = YT[s["yt"]]
