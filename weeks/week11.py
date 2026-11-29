@@ -576,6 +576,208 @@ def render_youtube(key, title, url, sub):
         st.caption(sub)
 
 
+# ------------------------------------------------------------------ 0 disk map
+DISK_PARTS = {
+    "platter": dict(
+        n=1, tr="Tabak", en="Platter",
+        what_tr="Verinin manyetik olarak tutulduğu, sabit hızda dönen disk.",
+        what_en="The spinning disk that holds the data magnetically.",
+        move_tr="Spindle etrafında sabit açısal hızda döner; seek sırasında bile dönmeye devam eder.",
+        move_en="Spins at constant angular speed around the spindle, even during a seek.",
+        params=[("Çap / Diameter", "3.5 in"), ("Devir / Speed", "5 400 – 15 000 RPM"),
+                ("Kaplama / Coating", "alüminyum veya cam + manyetik katman"),
+                ("Bir tur / One turn", "8.33 ms @ 7 200 RPM")]),
+    "spindle": dict(
+        n=2, tr="Mil", en="Spindle",
+        what_tr="Tüm tabakları taşıyan motor mili.",
+        what_en="The motor shaft that carries all platters.",
+        move_tr="Sabit hızla döner; hızı OS değiştiremez, disk kendi kendini yönetir.",
+        move_en="Rotates at a fixed speed; the OS cannot change it.",
+        params=[("Devir / Speed", "7 200 RPM = 120 Hz"),
+                ("Bir tur / Revolution", "60 000 ÷ 7 200 = 8.33 ms"),
+                ("Ortalama bekleme / Avg wait", "yarım tur = 4.17 ms")]),
+    "arm": dict(
+        n=3, tr="Aktüatör kolu", en="Actuator arm",
+        what_tr="Kafayı track'ler arasında taşıyan kol.",
+        what_en="The arm that moves the head between tracks.",
+        move_tr="İçeri–dışarı hareket eder (radyal). Yanal hareket yoktur; bu yüzden her track değişimi bir seek maliyetidir.",
+        move_en="Moves in and out radially. There is no sideways motion, so every track change costs a seek.",
+        params=[("Ortalama seek / Average", "9 ms"), ("Tam strok / Full stroke", "15 ms"),
+                ("Yerleşme / Settle", "~0.5–1 ms"), ("Bağımlı olduğu şey", "mesafe / distance")]),
+    "head": dict(
+        n=4, tr="Okuma-yazma kafası", en="Read/write head",
+        what_tr="Bitleri okuyan ve yazan manyetik eleman; her yüzeyde bir tane.",
+        what_en="The magnetic element that reads and writes bits; one per surface.",
+        move_tr="Yüzeyin 3–10 nm üstünde hava yastığında uçar, asla dokunmaz. Kolla birlikte radyal hareket eder.",
+        move_en="Flies 3–10 nm above the surface and never touches it; moves radially with the arm.",
+        params=[("Yükseklik / Fly height", "3–10 nm"),
+                ("Adet / Count", "yüzey başına 1"),
+                ("Okuma / Read", "µs mertebesinde, manyetik direnç"),
+                ("Aşınma / Wear", "temas yok → mekanik aşınma yok")]),
+    "track": dict(
+        n=5, tr="Track (iz)", en="Track",
+        what_tr="Kafanın izlediği eşmerkezli daire.",
+        what_en="A concentric circle traced by the head.",
+        move_tr="Kafa bir track'e oturduğunda platter döner ama kafa aynı daire üzerinde kalır; track içinde kalmak yalnızca rotasyon maliyeti getirir.",
+        move_en="Once the head sits on a track, the platter spins but the head stays on that circle; staying on a track costs only rotation.",
+        params=[("Sector / track", "~1 000"), ("Track yoğunluğu", "1–2 Tb/in²"),
+                ("Erişim / Access", "kafa + dönüş"), ("Track değişimi", "seek")]),
+    "sector": dict(
+        n=6, tr="Sektör", en="Sector",
+        what_tr="Track'in açısal dilimi; en küçük adreslenebilir birim.",
+        what_en="An angular slice of a track; the smallest addressable unit.",
+        move_tr="Platter ile birlikte döner ve kafanın altından geçer. Bekleme süresi rotational latency'dir.",
+        move_en="Rotates with the platter and passes under the head; the wait is rotational latency.",
+        params=[("Boyut / Size", "512 B (klasik) veya 4 KB"),
+                ("Süre / Time", "8.33 µs @ 1 000 sector/track"),
+                ("Ortalama bekleme", "4.17 ms (yarım tur)"),
+                ("Hata / Error", "ECC + spare sectors")]),
+    "cylinder": dict(
+        n=7, tr="Silindir", en="Cylinder",
+        what_tr="Tüm yüzeylerde aynı yarıçaptaki track'lerin kümesi.",
+        what_en="The set of tracks at the same radius on every surface.",
+        move_tr="Silindir içinde kalmak yalnızca head değişimi (elektronik, ~0 ms) gerektirir; silindirden çıkmak seek'tir.",
+        move_en="Staying inside a cylinder only switches the head (electronic, ~0 ms); leaving it is a seek.",
+        params=[("Head sayısı / Heads", "16 → 16 track/silindir"),
+                ("Kapasite", "silindir × head × sector"),
+                ("Avantaj", "ardışık okumada seek yok"),
+                ("Örnek / Example", "C=12, H=3, S=60")]),
+}
+
+
+def _wedge_pts(cx, cy, r1, r2, a0, a1, n=8):
+    import math
+    pts = []
+    for i in range(n + 1):
+        a = a0 + (a1 - a0) * i / n
+        pts.append((cx + r1 * math.cos(a), cy - r1 * math.sin(a)))
+    for i in range(n, -1, -1):
+        a = a0 + (a1 - a0) * i / n
+        pts.append((cx + r2 * math.cos(a), cy - r2 * math.sin(a)))
+    return " ".join(f"{x:.1f},{y:.1f}" for x, y in pts)
+
+
+def _disk_svg(part):
+    import math
+    cx, cy, R = 236, 214, 168
+    r_head = R * 0.72
+    x_rail = cx + R + 96
+
+    def sel(k):
+        return ACCENT if part == k else "#CBD5E1"
+
+    o = [f"""<svg viewBox="0 0 620 430" width="100%" style="max-width:620px">
+    <style>
+      @keyframes hdspin {{ to {{ transform: rotate(360deg); }} }}
+      @keyframes hdseek {{ 0%,100% {{ transform: translateX(-22px); }}
+                          50% {{ transform: translateX(26px); }} }}
+      @keyframes hdpulse {{ 0%,100% {{ opacity:.30; }} 50% {{ opacity:1; }} }}
+      .hd-rot {{ animation: hdspin 9s linear infinite; transform-origin:{cx}px {cy}px; }}
+      .hd-arm {{ animation: hdseek 7s ease-in-out infinite; }}
+      .hd-pulse {{ animation: hdpulse 1.5s ease-in-out infinite; }}
+    </style>"""]
+
+    fill = "#DBE7FB" if part == "platter" else "#E8EEF9"
+    o.append(f"<circle cx='{cx}' cy='{cy}' r='{R}' fill='{fill}' "
+             f"stroke='{sel('platter')}' stroke-width='{3 if part == 'platter' else 1.5}'/>")
+    for i in range(9):
+        r = R * (0.40 + 0.56 * i / 8)
+        hot = part in ("track", "cylinder") and i == 5
+        o.append(f"<circle cx='{cx}' cy='{cy}' r='{r:.1f}' fill='none' "
+                 f"stroke='{AMBER if hot else '#C6D0E0'}' stroke-width='{3 if hot else 1}'/>")
+
+    r_mid, band = R * 0.62, R * 0.055
+    wedges = []
+    for k in range(8):
+        a0 = k * math.pi / 4
+        a1 = a0 + math.pi / 4
+        hot = part == "sector" and k == 6
+        fill_w = "#F6C177" if hot else ("#DDE5F2" if k % 2 else "#E9EFF9")
+        cls = " class='hd-pulse'" if hot else ""
+        wedges.append(f"<polygon points='{_wedge_pts(cx, cy, r_mid - band, r_mid + band, a0, a1)}' "
+                      f"fill='{fill_w}' stroke='#C3CEDF' stroke-width='1'{cls}/>")
+    o.append("<g class='hd-rot'>" + "".join(wedges) +
+             f"<line x1='{cx}' y1='{cy - r_mid - band}' x2='{cx}' y2='{cy - r_mid + band}' "
+             f"stroke='#94A3B8' stroke-width='2'/></g>")
+
+    o.append(f"<circle cx='{cx}' cy='{cy}' r='26' fill='#DCE4F0' "
+             f"stroke='{sel('spindle')}' stroke-width='{3 if part == 'spindle' else 1.5}'/>")
+    o.append(f"<circle cx='{cx}' cy='{cy}' r='5' fill='#8A99AE'/>")
+
+    hot_arm = part in ("arm", "head")
+    col = AMBER if hot_arm else "#7B8AA1"
+    o.append(f"<g class='hd-arm'>"
+             f"<line x1='{x_rail + 13}' y1='{cy}' x2='{cx + r_head}' y2='{cy}' "
+             f"stroke='{col}' stroke-width='{7 if part == 'arm' else 5}' stroke-linecap='round'/>"
+             f"<polygon points='{cx + r_head},{cy} {cx + r_head + 24},{cy - 13} "
+             f"{cx + r_head + 24},{cy + 13}' fill='{AMBER if hot_arm else '#6B7A90'}'/></g>")
+    o.append(f"<rect x='{x_rail}' y='{cy - 44}' width='28' height='88' rx='9' fill='#D7E0EE' "
+             f"stroke='#AFBCCF'/>")
+
+    marks = [("platter", 1, cx - 132, cy - 128), ("spindle", 2, cx + 42, cy - 14),
+             ("arm", 3, x_rail - 40, cy - 34), ("head", 4, cx + r_head + 44, cy + 26),
+             ("track", 5, cx + 10, cy - R + 16), ("sector", 6, cx + 92, cy - 92),
+             ("cylinder", 7, 92, 292)]
+    for k, n, x, y in marks:
+        on = part == k
+        o.append(f"<circle cx='{x}' cy='{y}' r='13' fill='{ACCENT if on else 'white'}' "
+                 f"stroke='{ACCENT}' stroke-width='2'/>")
+        o.append(f"<text x='{x}' y='{y + 4}' font-size='12' font-weight='700' "
+                 f"text-anchor='middle' fill='{'white' if on else ACCENT}'>{n}</text>")
+    o.append("</svg>")
+    return "".join(o)
+
+
+
+
+def _cylinder_inset():
+    o = ["<svg viewBox='0 0 220 122' width='100%' style='max-width:230px'>"]
+    for i in range(3):
+        yy = 28 + i * 30
+        o.append(f"<ellipse cx='80' cy='{yy}' rx='58' ry='12' fill='#E8EEF9' stroke='#B9C5D8'/>")
+        o.append(f"<ellipse cx='80' cy='{yy}' rx='35' ry='7' fill='none' stroke='{AMBER}' "
+                 f"stroke-width='2'/>")
+    o.append(f"<text x='148' y='52' font-size='10' fill='{MUTED}'>H0</text>")
+    o.append(f"<text x='148' y='82' font-size='10' fill='{MUTED}'>H1</text>")
+    o.append(f"<text x='148' y='112' font-size='10' fill='{MUTED}'>H2</text>")
+    o.append("</svg>")
+    return "".join(o)
+
+
+def demo_disk(key="w11_disk"):
+    opts = list(DISK_PARTS)
+    short = {"platter": "Tabak", "spindle": "Mil", "arm": "Kol", "head": "Kafa",
+             "track": "Track", "sector": "Sektör", "cylinder": "Silindir"}
+    labels = {k: f"{DISK_PARTS[k]['n']} · {short[k]}" for k in opts}
+    part = st.pills(L("Bir parçaya tıklayın", "Click a part"), opts,
+                    format_func=lambda k: labels[k],
+                    default=st.session_state.get(f"{key}_part", "platter"),
+                    key=f"{key}_part")
+    part = part or "platter"
+    left, right = st.columns([3, 2])
+    with left:
+        st.markdown(_disk_svg(part), unsafe_allow_html=True)
+        st.caption(L("Platter sürekli döner, kol içeri–dışarı hareket eder. Numaraya veya "
+                     "yukarıdaki etikete tıklayın.",
+                     "The platter keeps spinning and the arm sweeps in and out. Click a number "
+                     "or a label above."))
+    with right:
+        d = DISK_PARTS[part]
+        st.markdown(f"<div style='font-size:.78rem;letter-spacing:.08em;color:{MUTED};"
+                    f"font-weight:700'>{d['n']} / 7</div>", unsafe_allow_html=True)
+        st.markdown(f"#### {d['tr']} · {d['en']}")
+        st.markdown(note(d["what_tr"], d["what_en"]), unsafe_allow_html=True)
+        st.markdown(f"**{L('Nasıl hareket eder', 'How it moves')}:** "
+                    f"{note(d['move_tr'], d['move_en'])}", unsafe_allow_html=True)
+        if part == "cylinder":
+            st.markdown(_cylinder_inset(), unsafe_allow_html=True)
+        rows = "".join(f"<tr><td style='padding:5px 8px;color:{MUTED};font-size:.88rem'>"
+                       f"{a}</td><td style='padding:5px 8px;font-weight:600;font-size:.9rem'>"
+                       f"{b}</td></tr>" for a, b in d["params"])
+        st.markdown(f"<table style='width:100%;border-collapse:collapse;margin-top:6px'>"
+                    f"{rows}</table>", unsafe_allow_html=True)
+
+
 # ------------------------------------------------------------------ slides
 def slide(k, t_tr, t_en, b_tr, b_en, **kw):
     d = dict(kicker=k, title_tr=t_tr, title_en=t_en, body_tr=b_tr, body_en=b_en)
@@ -591,7 +793,7 @@ SLIDES = [
           "seek yapar; dağıtırsanız <b>on altı</b> kez. Donanım aynı, yalnızca yerleşim farklı.</p>",
           "<p>A 64 KB file is sixteen 4 KB blocks. Read them contiguously and the head seeks "
           "once; scatter them and it seeks sixteen times. Same hardware, different layout.</p>",
-          terms=["Seek", "Rotational latency", "Transfer"], video="v1",
+          terms=["Seek", "Rotational latency", "Transfer"], demo="disk", video="v1",
           say_tr=["Tahtaya iki çubuk çizin: 14 ms ve 212 ms. Soru: aynı dosya, aynı disk — fark nerede? "
                   "Cevabı vermeyin; üç maliyeti gösterene kadar bekletin."],
           say_en=["Draw two bars: 14 ms and 212 ms. Ask where the difference comes from; do not answer yet."]),
@@ -702,7 +904,7 @@ SLIDES = [
           say_en=["Ask these four orally; the answers are V1, V2, V3 and V5."]),
 ]
 
-DEMOS = {"access": demo_access, "sched": demo_scheduling, "flash": demo_flash,
+DEMOS = {"disk": demo_disk, "access": demo_access, "sched": demo_scheduling, "flash": demo_flash,
          "raid": demo_raid, "io": demo_io}
 
 
