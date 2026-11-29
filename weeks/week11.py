@@ -381,23 +381,47 @@ def demo_access(key="w11_access"):
              L("her blok kendi seek ve rotasyonunu öder",
                "every block pays its own seek and rotation")),
         ]
+        # which settings move each row, and the video-1 value of the same row
+        r = access_times(**ACCESS_REF)
+        refs = ["60 000 ms", f"{r['rev']:.2f} ms", f"{r['rot']:.2f} ms", f"{r['sector_us']:.2f} µs",
+                f"{r['transfer'] * 1000:.1f} µs", f"{r['total']:.2f} ms", f"{r['seq']:.1f} ms",
+                f"{r['rnd']:.1f} ms"]
+        blocks_word = L("blok sayısı", "blocks")
+        deps = [L("sabit — hiçbir ayara bağlı değil", "constant — no setting"), "RPM", "RPM",
+                "RPM · sector/track", L("RPM · sector/track · blok boyutu",
+                                         "RPM · sectors/track · block size"),
+                L("seek · RPM · sector/track · blok boyutu", "seek · RPM · sectors/track · block size"),
+                L(f"yukarıdakiler + {blocks_word}", f"all above + {blocks_word}"),
+                L(f"yukarıdakiler + {blocks_word}", f"all above + {blocks_word}")]
+        st.markdown(L(
+            "Her satır yalnızca **bağlı olduğu** ayarlarla değişir: örneğin sector/track değişince "
+            "bir turun süresi (RPM'e bağlı) aynı kalır, ama sektör, transfer ve toplam değişir. "
+            "<span style='background:#FFF1D6;padding:1px 6px;border-radius:4px'>Sarı</span> "
+            "sonuçlar video 1'deki referans diskten farklıdır.",
+            "Each row changes only with the settings it **depends on**: e.g. changing sectors/track "
+            "leaves one revolution (an RPM matter) unchanged, but changes the sector, transfer and "
+            "total rows. <span style='background:#FFF1D6;padding:1px 6px;border-radius:4px'>"
+            "Amber</span> results differ from the video-1 reference drive."),
+            unsafe_allow_html=True)
         html = []
-        for (k, formula, val, why) in rows:
+        for (k, formula, val, why), ref, dep in zip(rows, refs, deps):
+            diff = val != ref
+            shown = (f"{val}<div style='font-size:.72rem;color:{MUTED};font-weight:400'>"
+                     f"video: {ref}</div>") if diff else val
             html.append(
-                f"<tr><td style='padding:5px 8px;font-size:.86rem;vertical-align:top'>{k}</td>"
+                f"<tr style='border-top:1px solid #E2E8F0'>"
+                f"<td style='padding:5px 8px;font-size:.86rem;vertical-align:top'>{k}</td>"
                 f"<td style='padding:5px 8px;font-family:Consolas,monospace;font-size:.86rem;"
                 f"white-space:nowrap'>{formula}</td>"
-                f"<td style='padding:5px 8px;font-weight:700;white-space:nowrap'>{val}</td>"
+                f"<td style='padding:5px 8px;font-weight:700;white-space:nowrap;"
+                f"background:{'#FFF1D6' if diff else 'transparent'}'>{shown}</td>"
+                f"<td style='padding:5px 8px;color:{ACCENT};font-size:.78rem'>{dep}</td>"
                 f"<td style='padding:5px 8px;color:{MUTED};font-size:.82rem'>{why}</td></tr>")
-        st.markdown("<table style='width:100%;border-collapse:collapse'>"
-                    "<tr><th style='text-align:left;padding:4px 8px;font-size:.78rem;color:#64748B'>"
-                    + L("adım", "step") +
-                    "</th><th style='text-align:left;padding:4px 8px;font-size:.78rem;color:#64748B'>"
-                    + L("formül", "formula") +
-                    "</th><th style='text-align:left;padding:4px 8px;font-size:.78rem;color:#64748B'>"
-                    + L("sonuç", "result") +
-                    "</th><th style='text-align:left;padding:4px 8px;font-size:.78rem;color:#64748B'>"
-                    + L("neden", "why") + "</th></tr>" + "".join(html) + "</table>",
+        th = "<th style='text-align:left;padding:4px 8px;font-size:.78rem;color:#64748B'>"
+        st.markdown("<table style='width:100%;border-collapse:collapse'><tr>"
+                    + th + L("adım", "step") + "</th>" + th + L("formül", "formula") + "</th>"
+                    + th + L("sonuç", "result") + "</th>" + th + L("bağlı olduğu", "depends on")
+                    + "</th>" + th + L("neden", "why") + "</th></tr>" + "".join(html) + "</table>",
                     unsafe_allow_html=True)
         raw = seek + rot + transfer
         st.caption(L(

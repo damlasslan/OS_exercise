@@ -188,7 +188,29 @@ def test_access_table_follows_the_parameters():
                      f"{t['seq']:.1f} ms", f"{t['rnd']:.1f} ms", "one 16 KB block"]:
         assert expected in after, expected
     assert "60 000 ÷ 15 000" in after
-    assert "Different from video 1" in after and "211.8 ms" not in after
+    assert "Different from video 1" in after
+    assert "video: 211.8 ms" in after                    # the reference is shown next to the new value
+
+
+@pytest.mark.parametrize("kind,key,value,moved,kept", [
+    ("slider", "tab1_spt", 3000, ["One sector", "Transfer", "Total"], ["One revolution", "Average rotation"]),
+    ("slider", "tab1_seek", 4.0, ["Total", "Random"], ["One revolution", "One sector"]),
+    ("slider", "tab1_n", 4, ["Sequential", "Random"], ["Total", "One sector"]),
+])
+def test_each_row_changes_exactly_with_its_parameters(kind, key, value, moved, kept):
+    import re
+    at = AppTest.from_string(APP.format(root=str(ROOT), lang="English"), default_timeout=60)
+    at.run()
+    getattr(at, kind)(key=key).set_value(value)
+    at.run()
+    table = next(m.value for m in at.markdown if "One revolution" in str(m.value) and "<table" in str(m.value))
+    rows = {re.sub("<[^>]+>", "", a).strip(): ("video:" in c)
+            for a, c in re.findall(r"<tr[^>]*><td[^>]*>(.*?)</td><td[^>]*>.*?</td><td[^>]*>(.*?)</td>", table)}
+    for label in moved:
+        assert any(k.startswith(label) and v for k, v in rows.items()), (label, rows)
+    for label in kept:
+        assert any(k.startswith(label) and not v for k, v in rows.items()), (label, rows)
+    assert "depends on" in table
 
 
 def test_scheduling_follows_queue_and_head():
