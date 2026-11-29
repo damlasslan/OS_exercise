@@ -799,12 +799,11 @@ def demo_raid(key="w11_raid"):
                      "işler. İki disk aynı anda ölürse RAID 5 kurtaramaz; bunun için RAID 6 gerekir.",
                      "The lost block is the XOR of the other three — the same rule works when the "
                      "parity disk dies. If two disks die at once RAID 5 cannot recover; that needs RAID 6."))
-    st.caption(L("Not: Video 4 üçüncü bloğa B1 der ve kurtarmayı kısaca 'A2 = P1 ⊕ A1' diye "
-                 "anlatır. Parite üç bloktan hesaplandığı için doğru formül A2 = P1 ⊕ A1 ⊕ A3'tür "
-                 "(0100 ⊕ 1011 ⊕ 1001 = 0110).",
-                 "Note: video 4 calls the third block B1 and states the rebuild briefly as "
-                 "'A2 = P1 ⊕ A1'. Since the parity covers three blocks, the correct formula is "
-                 "A2 = P1 ⊕ A1 ⊕ A3 (0100 ⊕ 1011 ⊕ 1001 = 0110)."))
+    st.caption(L("Buradaki şeritte üç veri bloğu var (dört disk). Video 4 aynı fikri üç diskle, "
+                 "iki veri bloğuyla gösterir: P1 = A1 ⊕ A2, kurtarma A2 = P1 ⊕ A1 = 1101 ⊕ 1011 = 0110.",
+                 "This stripe has three data blocks (four disks). Video 4 shows the same idea with "
+                 "three disks and two data blocks: P1 = A1 ⊕ A2, rebuild A2 = P1 ⊕ A1 = 1101 ⊕ 1011 = 0110."))
+
 
 
 # ------------------------------------------------------------------ 5 I/O
