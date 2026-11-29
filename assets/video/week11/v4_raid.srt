@@ -24,38 +24,37 @@ block, rotated across the disks so no single disk is the parity disk. With three
 disks, two blocks are data and one is parity: sixty-six percent usable.
 
 5
-00:01:01,806 --> 00:01:20,223
-Parity is simply exclusive-OR. Take the bits of A one, A two and B one column by
-column. One zero one one, XOR zero one one zero, gives one one zero one. XOR one
-zero zero one and the parity is zero one zero zero. Every column ends with an even
-number of ones.
+00:01:01,806 --> 00:01:16,497
+Parity is simply exclusive-OR. Take the bits of A one and A two, column by column.
+One zero one one, XOR zero one one zero, gives one one zero one — that is the parity
+block. Every column now ends with an even number of ones.
 
 6
-00:01:20,623 --> 00:01:36,390
-Now kill disk one. A two is lost, but stripe one still has A one and P one. A two
-equals P one XOR A one: zero one zero zero XOR one zero one one is zero one one
-zero. Exactly the missing block. That is rebuild.
+00:01:16,897 --> 00:01:32,253
+Now kill disk one. A two is lost, but the stripe still has A one and P one. A two
+equals P one XOR A one: one one zero one XOR one zero one one is zero one one zero.
+Exactly the missing block. That is rebuild.
 
 7
-00:01:36,790 --> 00:01:52,158
+00:01:32,653 --> 00:01:48,021
 The catch is the small write. Changing one data block means reading the old data,
 reading the old parity, writing the new data and writing the new parity: four device
 I/Os for one host write. RAID six adds a second parity block and costs six.
 
 8
-00:01:52,558 --> 00:02:11,984
+00:01:48,421 --> 00:02:07,848
 So the choice comes down to numbers. RAID zero: all capacity, no safety. RAID one:
 half the capacity, one disk of safety. RAID five: nearly all the capacity, one disk
 of safety, four I/Os per small write. RAID six: two disks of safety, six I/Os.
 
 9
-00:02:12,384 --> 00:02:24,721
+00:02:08,248 --> 00:02:20,584
 One warning. RAID protects against a disk dying. It does not protect against a
 deleted file, ransomware, a controller bug, or a fire. RAID is availability, not
 durability. Keep a backup.
 
 10
-00:02:25,121 --> 00:02:37,071
+00:02:20,984 --> 00:02:32,934
 To recap: striping buys throughput, mirroring buys safety, parity buys safety at a
 lower capacity cost but with a write penalty. And parity reconstruction works
 because XOR is its own inverse.
