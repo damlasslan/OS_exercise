@@ -305,3 +305,126 @@ def test_io_cards_and_metrics_follow_the_sliders():
 def test_quiz_raid_question_is_consistent_with_the_demo():
     q = [x for x in w.QUIZ if "A2" in x[1]][0]
     assert q[2][q[3]] == "P1 ⊕ A1 ⊕ A3"
+
+
+# ---------------------------------------------------------------- computed everywhere
+def test_lba_to_chs_reference_and_round_trip():
+    assert {k: w.lba_to_chs(12345, 16, 63)[k] for k in "chs"} == {"c": 12, "h": 3, "s": 60}
+    rnd = random.Random(11)
+    for _ in range(300):
+        lba, heads, spt = rnd.randrange(0, 10**7), rnd.randint(1, 255), rnd.randint(1, 255)
+        x = w.lba_to_chs(lba, heads, spt)
+        assert 0 <= x["h"] < heads and 0 <= x["s"] < spt
+        assert (x["c"] * heads + x["h"]) * spt + x["s"] == lba
+
+
+@pytest.mark.parametrize("level,n,data,surv,pen", [
+    ("0", 4, 4, "0", 1), ("1", 2, 1, "1", 2), ("1", 3, 1, "2", 3), ("5", 3, 2, "1", 4),
+    ("5", 4, 3, "1", 4), ("6", 6, 4, "2", 6), ("10", 4, 2, None, 2), ("10", 8, 4, None, 2)])
+def test_raid_numbers(level, n, data, surv, pen):
+    r, why = w.raid_numbers(level, n, 4)
+    assert why is None and r["data"] == data and r["usable"] == data * 4 and r["pen"] == pen
+    assert abs(r["pct"] - data / n * 100) < 1e-9
+    if surv is not None:
+        assert r["surv"][1] == surv
+
+
+def test_raid_numbers_refuses_impossible_arrays():
+    assert w.raid_numbers("6", 3, 4)[0] is None
+    assert w.raid_numbers("10", 5, 4)[0] is None
+    assert w.raid_numbers("5", 2, 4)[0] is None
+
+
+def test_disk_params_follow_rpm_and_sectors():
+    rows = {r[1]: r[3] for p in w.DISK_PARTS for r in w.disk_params(p, 15000, 500)}
+    assert "60 000 ÷ 15 000 = 4.00 ms" in rows["One revolution"]
+    assert "4.00 ÷ 2 = 2.00 ms" in rows["Average wait"]
+    assert "250 turns per second" in rows["Speed"]
+    assert "4 000 µs ÷ 500 = 8.00 µs" in rows["Time"]
+    assert "C=12, H=3, S=60" in rows["Example"]
+
+
+def test_policy_why_names_the_real_order():
+    tr, en = w.policy_why("SSTF", 53, [98, 183, 37, 122, 14, 124])
+    assert "closest is 37" in en and "|37 − 53| = 16" in en
+    assert "No jump" in w.policy_why("C-SCAN", 5, [10, 20])[1]
+    assert "turns at the last request above, 183" in w.policy_why("LOOK", 53, [98, 183, 37])[1]
+
+
+def test_slides_and_quiz_use_the_computed_numbers():
+    a = w.access_times(**w.ACCESS_REF)
+    assert f"<b>{a['total']:.2f} ms</b>" in w.SLIDES[1]["body_tr"]
+    for p in ["FCFS", "SSTF", "SCAN", "LOOK", "C-SCAN", "C-LOOK"]:
+        assert f"{p} {w.SCHED_REF['totals'][p]}" in w.SLIDES[3]["body_en"], p
+    assert "C=12, H=3, S=60" in w.SLIDES[2]["body_en"] and "S=61" in w.SLIDES[2]["body_en"]
+    rot_q, fcfs_q, sstf_q = w.QUIZ[0], w.QUIZ[1], w.QUIZ[2]
+    assert rot_q[2][rot_q[3]] == "4.17" and fcfs_q[2][fcfs_q[3]] == "579" and sstf_q[2][sstf_q[3]] == "208"
+    dma_q = w.QUIZ[-1]
+    assert dma_q[2][dma_q[3]] == "15 µs"
+
+
+def test_raid_table_follows_disk_count_and_size():
+    at = app("English")
+    out = text(at)
+    assert "3 × 4 TB = 12 TB" in out and "(4−1) ÷ 4 = 75 %" in out
+    at.slider(key="tab4_lv_n").set_value(3)
+    at.selectbox(key="tab4_lv_size").set_value(8)
+    at.run()
+    out = text(at)
+    assert "2 × 8 TB = 16 TB" in out and "(3−1) ÷ 3 = 67 %" in out
+    assert "needs 4+ disks" in out                     # RAID 6 and 10 cannot be built with 3
+    at.pills(key="tab4_lv_lv").set_value("6").run()
+    assert "RAID 6 cannot be built with 3 disks" in text(at)
+
+
+def test_chs_calculator_follows_inputs():
+    at = app("English")
+    assert "Same example as slide 3 and video 1" in text(at)
+    at.number_input(key="tab1_chs_lba").set_value(5000)
+    at.number_input(key="tab1_chs_h").set_value(4)
+    at.number_input(key="tab1_chs_s").set_value(32)
+    at.run()
+    out = text(at)
+    x = w.lba_to_chs(5000, 4, 32)
+    assert f"= 5 000 = LBA ✔" in out and f"S={x['s'] + 1}" in out
+    assert "Same example as slide 3" not in out
+
+
+def test_disk_map_follows_its_controls():
+    at = app("English")                                # lecture slide 1 shows the disk map
+    at.pills(key="deck0_part").set_value("spindle").run()
+    at.selectbox(key="deck0_rpm").set_value(15000).run()
+    out = text(at)
+    assert "60 000 ÷ 15 000 = 4.00 ms" in out and "4.00 ÷ 2 = 2.00 ms" in out
+
+
+def test_scheduling_and_flash_explanations():
+    at = app("English")
+    at.radio(key="tab2_p").set_value("SSTF").run()
+    out = text(at)
+    assert "Why this order?" in out and "closest is 37" in out
+    df = at.dataframe[0].value
+    assert list(df.columns)[:3] == ["#", "from → to", "move"] and "|37 − 53| = 16" in df["move"].iloc[0]
+    assert "after 60 writes it is full" in out and "WA = 14 ÷ 10 = 1.40" in out
+
+
+def test_english_mode_has_no_turkish_text():
+    import re
+    at = app("English")
+    out = text(at) + "\n".join(str(r.label) for r in at.radio) + "\n".join(str(s.label) for s in at.slider)
+    leaks = sorted({m for m in re.findall(r"\w*[çğıöşüÇĞİÖŞÜ]\w*", out)})
+    assert not leaks, leaks
+
+
+@pytest.mark.parametrize("lang", ["Türkçe + EN", "English"])
+def test_every_slide_renders_and_english_stays_english(lang):
+    import re
+    at = app(lang)
+    for i in range(len(w.SLIDES)):
+        assert not at.exception, (lang, i, at.exception)
+        if lang == "English":
+            out = text(at) + "\n".join(str(x.label) for x in at.radio)
+            leaks = re.findall(r"\w*[çğıöşüÇĞİÖŞÜ]\w*", out)
+            assert not leaks, (i, sorted(set(leaks)))
+        if i < len(w.SLIDES) - 1:
+            at.button(key="w11_next").click().run()
