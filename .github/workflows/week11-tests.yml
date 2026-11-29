@@ -1,0 +1,32 @@
+name: Week 11 tests
+on:
+  push:
+    paths:
+      - 'weeks/**'
+      - 'tests/**'
+      - 'app.py'
+      - '.github/workflows/week11-tests.yml'
+  pull_request:
+    paths:
+      - 'weeks/**'
+      - 'tests/**'
+      - 'app.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  week11:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          sparse-checkout: |
+            weeks
+            tests
+            requirements.txt
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt pytest
+      - run: python -m pytest tests/test_week11.py -q
