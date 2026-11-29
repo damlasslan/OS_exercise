@@ -79,10 +79,13 @@ def param_table(rows):
     """rows: (label_tr, label_en, value_tr, value_en) — every cell bilingual."""
     out = []
     for ltr, len_, vtr, ven in rows:
-        val = vtr
-        if not en_only() and ven and ven != vtr:
-            val = (f"{vtr}<br><span style='color:#94A3B8;font-style:italic'>{ven}</span>")
-        label = f"{ltr} / {len_}" if len_ else ltr
+        if en_only():
+            val, label = ven or vtr, len_ or ltr
+        else:
+            val = vtr
+            if ven and ven != vtr:
+                val = (f"{vtr}<br><span style='color:#94A3B8;font-style:italic'>{ven}</span>")
+            label = f"{ltr} / {len_}" if len_ else ltr
         out.append(
             f"<tr><td style='padding:6px 8px;color:{MUTED};font-size:.86rem;"
             f"vertical-align:top'>{label}</td>"
@@ -100,7 +103,7 @@ def def_card(title_tr, title_en, rows):
             f"{tr}<br><span style='color:{MUTED};font-style:italic'>EN: {en}</span>")
         body.append(
             f"<tr><td style='padding:6px 10px;color:{MUTED};font-size:.8rem;"
-            f"white-space:nowrap;vertical-align:top'>{ltr} / {len_}</td>"
+            f"white-space:nowrap;vertical-align:top'>{len_ if en_only() else f'{ltr} / {len_}'}</td>"
             f"<td style='padding:6px 10px;font-size:.92rem'>{text}</td></tr>")
     st.markdown(
         f"<div style='border:1px solid #CBD5E1;border-left:4px solid {ACCENT};"
@@ -231,7 +234,7 @@ def _svg_schedule(path, deltas, jumps, q, head):
         out.append(f"<circle cx='{X(i):.1f}' cy='{Y(v):.1f}' r='4.5' fill='{fill}' "
                    f"stroke='{AMBER if i == 0 else ACCENT}' stroke-width='2'/>")
     out.append(f"<text x='{pad_l}' y='{h - 8}' font-size='11' fill='{MUTED}'>"
-               f"service order / servis sırası</text>")
+               f"{L('servis sırası', 'service order')}</text>")
     out.append(f"<text x='{X(0):.1f}' y='{Y(head) - 10:.1f}' font-size='11' fill='{AMBER}' "
                f"text-anchor='middle'>{head}</text>")
     out.append("</svg>")
@@ -552,6 +555,51 @@ def policy_moves(head, q, policy):
     return path, deltas, sum(deltas), jumps
 
 
+def policy_why(policy, head, q):
+    """(tr, en) sentence explaining the visiting order for this queue and head."""
+    up = sorted(r for r in q if r >= head)
+    down = sorted((r for r in q if r < head), reverse=True)
+    low = sorted(r for r in q if r < head)
+    j = lambda xs: ", ".join(map(str, xs)) or "—"
+    first = min(q, key=lambda r: (abs(r - head), r))
+    if policy in ("C-SCAN", "C-LOOK") and not low:
+        end = "199'a kadar gider" if policy == "C-SCAN" else "son istekte durur"
+        end_en = "goes on to 199" if policy == "C-SCAN" else "stops at the last request"
+        return (f"Kafanın konumundan küçük track'te istek yok; yukarı yönde {j(up)} karşılanır ve "
+                f"{end}. Atlama gerekmez.",
+                f"No request on a lower track than the head; it serves {j(up)} on the way up and {end_en}. "
+                f"No jump is needed.")
+    return {
+        "FCFS": (f"İstekler geliş sırasıyla ({j(q)}) karşılanır; konum hiç dikkate alınmaz, bu yüzden "
+                 f"kafa ileri geri gidip gelir.",
+                 f"Requests are served in arrival order ({j(q)}); position is ignored, so the head "
+                 f"swings back and forth."),
+        "SSTF": (f"Her adımda kafaya en yakın istek seçilir: {head}'ten en yakını {first} "
+                 f"(|{first} − {head}| = {abs(first - head)}). Toplam küçüktür ama uzaktaki istekler "
+                 f"bekleyebilir (starvation).",
+                 f"Each step picks the request closest to the head: from {head} the closest is {first} "
+                 f"(|{first} − {head}| = {abs(first - head)}). Small total, but far requests may "
+                 f"starve."),
+        "SCAN": (f"Önce yukarı: {j(up)}, istek olmasa da kenara (199) kadar gider, sonra döner: "
+                 f"{j(down)}.",
+                 f"Up first: {j(up)}, all the way to the edge (199) even with no request there, then "
+                 f"back down: {j(down)}."),
+        "LOOK": (f"SCAN gibi ama kenara gitmez: yukarıda son istek {up[-1] if up else head} olduğu için "
+                 f"orada döner. Yukarı {j(up)}, aşağı {j(down)}.",
+                 f"Like SCAN but it does not go to the edge: it turns at the last request above, "
+                 f"{up[-1] if up else head}. Up {j(up)}, down {j(down)}."),
+        "C-SCAN": (f"Yalnızca yukarı yönde hizmet verir: {j(up)}, 199'a gider, 0'a atlar (atlama da "
+                   f"toplamda sayılır) ve yine yukarı: {j(low)}.",
+                   f"Serves only on the way up: {j(up)}, goes to 199, jumps to 0 (the jump counts "
+                   f"in the total) and goes up again: {j(low)}."),
+        "C-LOOK": (f"C-SCAN gibi tek yön, ama kenara gitmez: son istekten ({up[-1] if up else head}) "
+                   f"en küçük isteğe ({low[0] if low else '—'}) atlar, sonra yukarı: {j(low)}.",
+                   f"One direction like C-SCAN, but no trip to the edge: it jumps from the last "
+                   f"request ({up[-1] if up else head}) to the lowest one ({low[0] if low else '—'}), "
+                   f"then goes up: {j(low)}."),
+    }[policy]
+
+
 def demo_scheduling(key="w11_sched"):
     c1, c2 = st.columns([3, 1])
     text = c1.text_input(L("İstek kuyruğu (0–199, virgülle)", "Request queue (0–199, comma)"),
@@ -581,12 +629,16 @@ def demo_scheduling(key="w11_sched"):
     with right:
         st.metric(L("Toplam kafa hareketi", "Total head movement"), f"{total} track")
         rows, cum = [], 0
+        c_from, c_move, c_total = (L("nereden → nereye", "from → to"), L("hareket", "move"),
+                                   L("toplam", "total"))
         for i, ((a, b), d) in enumerate(zip(zip(path[:-1], path[1:]), deltas)):
             cum += d
-            rows.append({"#": i + 1, "from → to": f"{a} → {b}",
-                         "move": ("jump " if i in jumps else "") + f"+{d}",
-                         "total": cum})
+            rows.append({"#": i + 1, c_from: f"{a} → {b}",
+                         c_move: (L("atlama ", "jump ") if i in jumps else "") + f"|{b} − {a}| = {d}",
+                         c_total: cum})
         st.dataframe(rows, hide_index=True, height=280, width="stretch")
+    st.markdown(f"**{L('Bu sıra neden?', 'Why this order?')}** "
+                + note(*policy_why(chosen, head, q)), unsafe_allow_html=True)
 
     totals = {p: policy_moves(head, q, p)[2] for p in names}
     best = min(totals.values())
@@ -709,21 +761,37 @@ def demo_flash(key="w11_flash"):
             f"WA = flash page writes ÷ host writes = ({f['host']} + {f['copies']} GC copies) "
             f"÷ {f['host']} = {f['writes'] / f['host']:.2f}"))
 
+    st.caption(L(
+        f"Host yazmaları: sizin bastığınız yazmalar. GC kopyaları: çöp toplamanın taşıdığı canlı "
+        f"sayfalar. Flash sayfa yazmaları = ikisinin toplamı ({f['host']} + {f['copies']} = "
+        f"{f['writes']}). Geçerli = şu an bir LBA'ya ait sayfalar; ölü = üzerine yeni sürüm "
+        f"yazılmış eski sayfalar. Doluluk = geçerli + ölü = {valid} + {dead} = {used} / {FLASH_PAGES}.",
+        f"Host writes: the writes you pressed. GC copies: live pages moved by garbage collection. "
+        f"Flash page writes = both together ({f['host']} + {f['copies']} = {f['writes']}). Valid = "
+        f"pages that currently belong to an LBA; dead = old pages replaced by a newer version. "
+        f"Used = valid + dead = {valid} + {dead} = {used} / {FLASH_PAGES}."))
+
+    live, k = len(FLASH_LBAS), 10
+    room = FLASH_PAGES - live
     st.markdown(L(
-        "**Deney:** aynı LBA'ya 10 kez yazın, sonra *GC*'ye basın. Her yazma eski sayfayı ölü "
-        "bırakır (yerinde güncelleme yok). GC canlı 4 sayfayı yeni silinmiş bloğa kopyalar; "
-        "host 10 sayfa istedi ama flash'a 14 sayfa yazıldı → WA = 1.40. 60 yazmadan sonra blok "
-        "dolar ve GC çalışmadan yazma yapılamaz.",
-        "**Try it:** write the same LBA 10 times, then press *GC*. Every write leaves the old "
-        "page dead (no in-place update). GC copies the 4 live pages into a freshly erased "
-        "block; the host asked for 10 pages but flash wrote 14 → WA = 1.40. After 60 writes "
-        "the block is full and nothing can be written until GC runs."))
-    st.caption(L("Video 3 ile aynı parametreler: 4 KB sayfa, 64 sayfa = 256 KB blok. Basitleştirme: "
-                 "tek blok kullanılır ve GC canlı sayfaları aynı bloğun silinmiş hâline taşır; "
-                 "gerçek SSD'de canlı sayfalar başka bir boş bloğa kopyalanır.",
-                 "Same parameters as video 3: 4 KB pages, 64 pages = 256 KB block. Simplified: one "
-                 "block, and GC moves live pages into the same block after erasing it; a real SSD "
-                 "copies them to another free block."))
+        f"**Deney:** aynı LBA'ya {k} kez yazın, sonra *GC*'ye basın. Her yazma eski sayfayı ölü "
+        f"bırakır (yerinde güncelleme yok). GC canlı {live} sayfayı yeni silinmiş bloğa kopyalar; "
+        f"host {k} sayfa istedi ama flash'a {k} + {live} = {k + live} sayfa yazıldı → "
+        f"WA = {k + live} ÷ {k} = {(k + live) / k:.2f}. Blokta {FLASH_PAGES} sayfa var ve {live}'ü "
+        f"başta dolu, bu yüzden {room} yazmadan sonra blok dolar ve GC çalışmadan yazma yapılamaz.",
+        f"**Try it:** write the same LBA {k} times, then press *GC*. Every write leaves the old "
+        f"page dead (no in-place update). GC copies the {live} live pages into a freshly erased "
+        f"block; the host asked for {k} pages but flash wrote {k} + {live} = {k + live} → "
+        f"WA = {k + live} ÷ {k} = {(k + live) / k:.2f}. The block has {FLASH_PAGES} pages and "
+        f"{live} are in use at the start, so after {room} writes it is full and nothing can be "
+        f"written until GC runs."))
+    st.caption(L(f"Video 3 ile aynı parametreler: 4 KB sayfa, {FLASH_PAGES} sayfa = "
+                 f"{FLASH_PAGES * 4} KB blok. Basitleştirme: tek blok kullanılır ve GC canlı sayfaları "
+                 f"aynı bloğun silinmiş hâline taşır; gerçek SSD'de canlı sayfalar başka bir boş "
+                 f"bloğa kopyalanır.",
+                 f"Same parameters as video 3: 4 KB pages, {FLASH_PAGES} pages = {FLASH_PAGES * 4} KB "
+                 f"block. Simplified: one block, and GC moves live pages into the same block after "
+                 f"erasing it; a real SSD copies them to another free block."))
 
 
 # ------------------------------------------------------------------ 4 RAID
@@ -975,17 +1043,32 @@ def demo_io(key="w11_io"):
                  "Bar = useful CPU share; the number on the right is the CPU overhead. Formula: "
                  "useful = (block time − CPU overhead) ÷ block time."))
 
+    p_, i_, d_ = (allm[m] for m in IO_MODES)
+    st.caption(L(
+        f"CPU yükü nereden geliyor? Polling: CPU blok boyunca bekler = {p_['overhead']} µs. "
+        f"Interrupt: {IO_ISSUE_US} µs komut + {sectors} sektör × {isr} µs ISR = {i_['raw_overhead']} µs. "
+        f"DMA: {DMA_SETUP_US} µs kurulum + 1 × {isr} µs ISR = {d_['raw_overhead']} µs. "
+        f"Komut ({IO_ISSUE_US} µs) ve DMA kurulumu ({DMA_SETUP_US} µs) sabit örnek değerlerdir; "
+        f"diğer her şey kaydırıcılardan hesaplanır.",
+        f"Where does the CPU overhead come from? Polling: the CPU waits for the whole block = "
+        f"{p_['overhead']} µs. Interrupts: {IO_ISSUE_US} µs to issue + {sectors} sectors × {isr} µs ISR "
+        f"= {i_['raw_overhead']} µs. DMA: {DMA_SETUP_US} µs setup + 1 × {isr} µs ISR = "
+        f"{d_['raw_overhead']} µs. The issue ({IO_ISSUE_US} µs) and DMA setup ({DMA_SETUP_US} µs) "
+        f"costs are fixed example values; everything else comes from the sliders."))
+
     def_card(*io_defs(sectors, per, isr)[mode])
+    ref = {m: io_numbers(m, *IO_REF.values()) for m in IO_MODES}
+    ref_txt = (f"{IO_REF['sectors']} × {IO_REF['per']} µs = {ref['poll']['total']} µs → "
+               f"polling {ref['poll']['util']:.0f} %, interrupt {ref['intr']['util']:.0f} %, "
+               f"DMA {ref['dma']['util']:.0f} %")
+    pick = f"{IO_REF['sectors']} · {IO_REF['per']} · {IO_REF['isr']}"
     if (sectors, per, isr) == tuple(IO_REF.values()):
-        st.caption(L("Video 5 ile aynı senaryo: 8 sektör × 50 µs = 400 µs → polling %0, "
-                     "interrupt %89, DMA %96.",
-                     "Same scenario as video 5: 8 sectors × 50 µs = 400 µs → polling 0 %, "
-                     "interrupts 89 %, DMA 96 %."))
+        st.caption(L(f"Video 5 ile aynı senaryo: {ref_txt}.", f"Same scenario as video 5: {ref_txt}."))
     else:
         st.caption(L(f"Video 5'ten farklı ayarlar ({sectors} sektör · {per} µs · ISR {isr} µs). "
-                     f"Videodaki sayılar için 8 · 50 · 5 seçin.",
+                     f"Video: {ref_txt}. Videodaki sayılar için {pick} seçin.",
                      f"Different from video 5 ({sectors} sectors · {per} µs · ISR {isr} µs). "
-                     f"Choose 8 · 50 · 5 for the numbers in the clip."))
+                     f"Video: {ref_txt}. Choose {pick} for the numbers in the clip."))
 
 
 # ------------------------------------------------------------------ glossary
@@ -1040,7 +1123,7 @@ def render_terms(keys):
         "<div style='border:1px solid #CBD5E1;border-radius:14px;padding:8px 10px;"
         "margin:4px 0 12px 0;background:#F8FAFC'>"
         "<div style='font-size:.75rem;letter-spacing:.08em;color:#64748B;font-weight:700;"
-        "margin:2px 0 4px 8px'>TERMS · TERİMLER</div>"
+        "margin:2px 0 4px 8px'>" + ("TERMS" if en_only() else "TERİMLER · TERMS") + "</div>"
         "<table style='width:100%;border-collapse:collapse;font-size:.92rem;color:#0F172A'>"
         f"{''.join(rows)}</table></div>", unsafe_allow_html=True)
 
@@ -1184,6 +1267,92 @@ DISK_PARTS = {
 }
 
 
+CHS_REF = dict(lba=12345, heads=16, spt=63)      # slide 3 / video 1 legacy geometry
+
+
+def _g(v):
+    """Thousands with a space: 15000 → 15 000."""
+    return f"{v:,.0f}".replace(",", " ")
+
+
+def lba_to_chs(lba, heads, spt):
+    """Cylinder, head and 0-based sector of a logical block address."""
+    per_cyl = heads * spt
+    c, rest = divmod(lba, per_cyl)
+    h, s = divmod(rest, spt)
+    return dict(c=c, h=h, s=s, per_cyl=per_cyl, rest=rest)
+
+
+def disk_params(part, rpm=7200, spt=1000):
+    """Parameter rows of a disk part; the timing rows follow the chosen RPM and sectors/track."""
+    t = access_times(rpm, ACCESS_REF["seek"], spt, ACCESS_REF["blk"], 1)
+    rev, rot, sec = t["rev"], t["rot"], t["sector_us"]
+    tps = rpm / 60
+    tps_s = f"{tps:.0f}" if tps == int(tps) else f"{tps:.1f}"
+    turn = f"60 000 ÷ {_g(rpm)} = {rev:.2f} ms"
+    half = (f"yarım tur = {rev:.2f} ÷ 2 = {rot:.2f} ms", f"half a turn = {rev:.2f} ÷ 2 = {rot:.2f} ms")
+    x = lba_to_chs(**CHS_REF)
+    dyn = {
+        "Devir": (f"{_g(rpm)} RPM = saniyede {_g(rpm)} ÷ 60 = {tps_s} tur",
+                  f"{_g(rpm)} RPM = {_g(rpm)} ÷ 60 = {tps_s} turns per second"),
+        "Bir tur": (turn, turn),
+        "Ortalama bekleme": half,
+        "Sector / track": (f"{_g(spt)} (seçilen)", f"{_g(spt)} (selected)"),
+        "Süre": (f"{_g(rev * 1000)} µs ÷ {_g(spt)} = {sec:.2f} µs",
+                 f"{_g(rev * 1000)} µs ÷ {_g(spt)} = {sec:.2f} µs"),
+        "Örnek": (f"LBA {_g(CHS_REF['lba'])} → C={x['c']}, H={x['h']}, S={x['s']} "
+                  f"({CHS_REF['heads']} head × {CHS_REF['spt']} sector; sektör 0'dan sayılır)",
+                  f"LBA {_g(CHS_REF['lba'])} → C={x['c']}, H={x['h']}, S={x['s']} "
+                  f"({CHS_REF['heads']} heads × {CHS_REF['spt']} sectors; sectors counted from 0)"),
+    }
+    if part == "platter":
+        dyn.pop("Devir")                # the platter card keeps the 5 400 – 15 000 RPM range
+    return [(ltr, len_, *dyn[ltr]) if ltr in dyn else (ltr, len_, vtr, ven)
+            for ltr, len_, vtr, ven in DISK_PARTS[part]["params"]]
+
+
+def demo_chs(key="w11_chs"):
+    c1, c2, c3 = st.columns(3)
+    lba = c1.number_input("LBA", 0, 10_000_000, CHS_REF["lba"], key=f"{key}_lba")
+    heads = c2.number_input(L("Head sayısı (H)", "Heads (H)"), 1, 255, CHS_REF["heads"], key=f"{key}_h")
+    spt = c3.number_input(L("Track başına sektör (S)", "Sectors per track (S)"), 1, 255,
+                          CHS_REF["spt"], key=f"{key}_s")
+    x = lba_to_chs(int(lba), int(heads), int(spt))
+    rows = [
+        (L("Silindir başına sektör", "Sectors per cylinder"), f"{heads} × {spt}", _g(x["per_cyl"]),
+         L("Bir silindirde her yüzeyden bir track vardır: H track × S sektör.",
+           "A cylinder has one track per surface: H tracks × S sectors.")),
+        (L("Silindir C", "Cylinder C"), f"{_g(lba)} ÷ {_g(x['per_cyl'])}", str(x["c"]),
+         L(f"Kaç tam silindir dolduğu (tam sayı bölme); kalan {_g(x['rest'])} sektör son silindirde.",
+           f"How many whole cylinders are full (integer division); {_g(x['rest'])} sectors remain "
+           f"in the last one.")),
+        (L("Head H", "Head H"), f"{_g(x['rest'])} ÷ {spt}", str(x["h"]),
+         L("Kalan sektörlerle kaç tam track (yüzey) dolduğu.",
+           "How many whole tracks (surfaces) the remainder fills.")),
+        (L("Sektör S", "Sector S"), f"{_g(x['rest'])} mod {spt}", str(x["s"]),
+         L(f"Son track'te kalan sektör; 0'dan sayılır. Klasik CHS 1'den saydığı için orada S={x['s'] + 1}.",
+           f"What is left on the last track, counted from 0. Classic CHS counts from 1, so there "
+           f"S={x['s'] + 1}.")),
+    ]
+    th = f"<th style='text-align:left;padding:4px 8px;font-size:.78rem;color:{MUTED}'>"
+    st.markdown("<table style='width:100%;border-collapse:collapse'><tr>"
+                + "".join(th + h + "</th>" for h in (L("adım", "step"), L("formül", "formula"),
+                                                       L("sonuç", "result"), L("neden", "why")))
+                + "</tr>" + "".join(
+                    f"<tr style='border-top:1px solid #E2E8F0'><td style='padding:5px 8px'>{a}</td>"
+                    f"<td style='padding:5px 8px;font-family:Consolas,monospace'>{b}</td>"
+                    f"<td style='padding:5px 8px;font-weight:700'>{c}</td>"
+                    f"<td style='padding:5px 8px;color:{MUTED};font-size:.84rem'>{d}</td></tr>"
+                    for a, b, c, d in rows) + "</table>", unsafe_allow_html=True)
+    back = (x["c"] * heads + x["h"]) * spt + x["s"]
+    st.caption(L(f"Sağlama (geri hesap): (C × head sayısı + H) × S + sektör = ({x['c']} × {heads} + "
+                 f"{x['h']}) × {spt} + {x['s']} = {_g(back)} = LBA ✔",
+                 f"Check (reverse): (C × heads + H) × S + sector = ({x['c']} × {heads} + {x['h']}) × "
+                 f"{spt} + {x['s']} = {_g(back)} = LBA ✔"))
+    if (int(lba), int(heads), int(spt)) == tuple(CHS_REF.values()):
+        st.caption(L("Slayt 3 ve video 1 ile aynı örnek.", "Same example as slide 3 and video 1."))
+
+
 def _wedge_pts(cx, cy, r1, r2, a0, a1, n=8):
     import math
     pts = []
@@ -1287,12 +1456,17 @@ def demo_disk(key="w11_disk"):
     opts = list(DISK_PARTS)
     short = {"platter": "Tabak", "spindle": "Mil", "arm": "Kol", "head": "Kafa",
              "track": "Track", "sector": "Sektör", "cylinder": "Silindir"}
-    labels = {k: f"{DISK_PARTS[k]['n']} · {short[k]}" for k in opts}
+    labels = {k: f"{DISK_PARTS[k]['n']} · {DISK_PARTS[k]['en'] if en_only() else short[k]}" for k in opts}
     part = st.pills(L("Bir parçaya tıklayın", "Click a part"), opts,
                     format_func=lambda k: labels[k],
                     default=st.session_state.get(f"{key}_part", "platter"),
                     key=f"{key}_part")
     part = part or "platter"
+    c1, c2 = st.columns(2)
+    rpm = c1.selectbox(L("Devir", "Spindle speed"), [5400, 7200, 10000, 15000], index=1,
+                       format_func=lambda v: f"{_g(v)} RPM", key=f"{key}_rpm")
+    spt = c2.slider(L("Track başına sector", "Sectors per track"), 200, 4000, 1000, 100,
+                    key=f"{key}_spt")
     left, right = st.columns([3, 2])
     with left:
         st.markdown(_disk_svg(part), unsafe_allow_html=True)
@@ -1310,12 +1484,16 @@ def demo_disk(key="w11_disk"):
                     f"{note(d['move_tr'], d['move_en'])}", unsafe_allow_html=True)
         if part == "cylinder":
             st.markdown(_cylinder_inset(), unsafe_allow_html=True)
-        param_table(d["params"])
+        st.caption(L(f"Süreler yukarıdaki ayarlardan hesaplanır ({_g(rpm)} RPM · {_g(spt)} sector/track). "
+                     f"Seek, çap ve yoğunluk tipik örnek değerlerdir.",
+                     f"Times are computed from the settings above ({_g(rpm)} RPM · {_g(spt)} "
+                     f"sectors/track). Seek, diameter and density are typical example values."))
+        param_table(disk_params(part, rpm, spt))
 
 
 RAID_LEVELS = {
     "0": dict(
-        cap="100 %", surv="0", pen="1",
+        n=2,
         what_tr="Şeritleme: dosya parçalara bölünür, parçalar sırayla disklere dağıtılır.",
         what_en="Striping: the file is split and the chunks are spread across disks in turn.",
         why_tr="Kapasitenin tamamı kullanılır ve okuma/yazma paralel olduğu için hızlıdır. "
@@ -1326,19 +1504,19 @@ RAID_LEVELS = {
         use_en="Scratch space, rendering, anywhere speed beats safety.",
         disks=[[("A1", "d"), ("A3", "d")], [("A2", "d"), ("A4", "d")]]),
     "1": dict(
-        cap="50 %", surv="1", pen="2",
-        what_tr="Aynalama: her blok iki diske birden yazılır.",
-        what_en="Mirroring: every block is written to two disks.",
-        why_tr="Bir disk ölürse diğeri aynen devam eder; okuma iki kopyadan birinden yapılır. "
-               "Bedeli: kapasitenin yarısı.",
-        why_en="If one disk dies the other carries on; reads come from either copy. "
-               "The cost is half the capacity.",
+        n=2,
+        what_tr="Aynalama: her blok dizideki her diske aynen yazılır (genellikle 2 disk).",
+        what_en="Mirroring: every block is written to every disk in the set (usually 2).",
+        why_tr="Bir disk ölürse diğeri aynen devam eder; okuma kopyalardan herhangi birinden yapılır. "
+               "Bedeli: n disk olsa da kapasite tek disk kadardır (2 diskte yarısı).",
+        why_en="If one disk dies another carries on; reads come from any copy. "
+               "The cost: n disks give the capacity of one (half with 2 disks).",
         use_tr="Küçük ama kritik diskler: boot, veritabanı log'u, işletim sistemi.",
         use_en="Small but critical volumes: boot, database logs, the OS itself.",
         disks=[[("A1", "d"), ("A2", "d"), ("A3", "d")],
                [("A1", "m"), ("A2", "m"), ("A3", "m")]]),
     "5": dict(
-        cap="(n−1)/n", surv="1", pen="4",
+        n=4,
         what_tr="Şeritleme + her satırda bir parite bloğu; parite diski satır satır değişir.",
         what_en="Striping plus one parity block per row; the parity rotates across disks.",
         why_tr="Tek disk kaybına dayanır, kapasitenin yalnızca 1/n'ini pariteye ayırır. "
@@ -1353,7 +1531,7 @@ RAID_LEVELS = {
                [("A3", "d"), ("P2", "p"), ("C2", "d")],
                [("P1", "p"), ("B3", "d"), ("C3", "d")]]),
     "6": dict(
-        cap="(n−2)/n", surv="2", pen="6",
+        n=4,
         what_tr="RAID 5 gibi şeritleme, ama her satırda iki bağımsız parite bloğu (P ve Q).",
         what_en="Striping like RAID 5, but with two independent parity blocks (P and Q) per row.",
         why_tr="Aynı anda iki disk kaybına dayanır; büyük disklerde uzun süren rebuild sırasında "
@@ -1367,7 +1545,7 @@ RAID_LEVELS = {
                [("P1", "p"), ("Q2", "p"), ("C2", "d")],
                [("Q1", "p"), ("B2", "d"), ("P3", "p")]]),
     "10": dict(
-        cap="50 %", surv=("ayna başına 1", "1 per mirror"), pen="2",
+        n=4,
         what_tr="Önce aynala, sonra şeritle: RAID 1 çiftleri üzerine RAID 0.",
         what_en="Mirror first, then stripe: RAID 0 on top of RAID 1 pairs.",
         why_tr="En iyi okuma performansı + disk kaybına dayanıklılık; kapasitenin yarısı gider.",
@@ -1382,9 +1560,31 @@ RAID_LEVELS = {
 RAID_MIN_DISKS = {"0": 2, "1": 2, "5": 3, "6": 4, "10": 4}
 
 
-def _surv(v):
-    """'Survives' cell: plain string or a (tr, en) pair."""
-    return L(*v) if isinstance(v, tuple) else v
+def raid_numbers(level, n, size_tb):
+    """Capacity, failures survived and small-write penalty of one level with n disks of size_tb.
+    Returns None (and the reason) when the level cannot be built with n disks."""
+    if n < RAID_MIN_DISKS[level]:
+        return None, (f"en az {RAID_MIN_DISKS[level]} disk", f"needs {RAID_MIN_DISKS[level]}+ disks")
+    if level == "10" and n % 2:
+        return None, ("çift sayıda disk", "needs an even number")
+    data = {"0": n, "1": 1, "5": n - 1, "6": n - 2, "10": n // 2}[level]
+    formula = {"0": (f"{n} ÷ {n}", f"{n} ÷ {n}"),
+               "1": (f"1 ÷ {n}", f"1 ÷ {n}"),
+               "5": (f"({n}−1) ÷ {n}", f"({n}−1) ÷ {n}"),
+               "6": (f"({n}−2) ÷ {n}", f"({n}−2) ÷ {n}"),
+               "10": (f"({n}÷2) ÷ {n}", f"({n}÷2) ÷ {n}")}[level]
+    why = {"0": ("tüm diskler veri tutar, yedek yok", "every disk holds data, no redundancy"),
+           "1": (f"{n} diskin hepsi aynı veriyi tutar → 1 disklik kapasite",
+                 f"all {n} disks hold the same data → one disk of capacity"),
+           "5": ("bir diskin kapasitesi pariteye gider", "one disk's worth goes to parity"),
+           "6": ("iki diskin kapasitesi P ve Q paritesine gider", "two disks' worth go to P and Q parity"),
+           "10": ("her blok iki kez yazılır → yarısı", "every block is stored twice → half")}[level]
+    surv = {"0": ("0", "0"), "1": (str(n - 1), str(n - 1)), "5": ("1", "1"), "6": ("2", "2"),
+            "10": (f"en az 1, en çok {n // 2} (her ayna çiftinden 1)",
+                   f"at least 1, up to {n // 2} (one per mirror pair)")}[level]
+    pen = {"0": 1, "1": n, "5": 4, "6": 6, "10": 2}[level]
+    return dict(data=data, pct=data / n * 100, usable=data * size_tb, formula=formula, why=why,
+                surv=surv, pen=pen), None
 
 
 def _raid_diagram(level):
@@ -1419,21 +1619,38 @@ def demo_raid_levels(key="w11_raidlv"):
     lv = lv or "5"
     d = RAID_LEVELS[lv]
 
+    c1, c2 = st.columns(2)
+    n = c1.slider(L("Disk sayısı (n)", "Number of disks (n)"), 2, 8, 4, key=f"{key}_n")
+    size = c2.selectbox(L("Disk boyutu", "Disk size"), [1, 2, 4, 8, 16], index=2,
+                        format_func=lambda v: f"{v} TB", key=f"{key}_size")
+    r, why_not = raid_numbers(lv, n, size)
+
     left, right = st.columns([3, 2])
     with left:
         _raid_diagram(lv)
+        st.caption(L(f"Örnek yerleşim ({d['n']} disk). Sağdaki sayılar seçtiğiniz {n} disk için "
+                     f"hesaplanır.",
+                     f"Example layout ({d['n']} disks). The numbers on the right are computed for "
+                     f"your {n} disks."))
         st.markdown(f"**{L('Ne yapar', 'What it does')}:** "
                     f"{note(d['what_tr'], d['what_en'])}", unsafe_allow_html=True)
     with right:
-        surv = d["surv"]
-        param_table([
-            (L("En az disk", "Minimum disks"), "", str(RAID_MIN_DISKS[lv]), str(RAID_MIN_DISKS[lv])),
-            (L("Kullanılabilir kapasite", "Usable capacity"), "", d["cap"], d["cap"]),
-            (L("Kaç disk kaybına dayanır", "Disk failures survived"), "",
-             surv[0] if isinstance(surv, tuple) else surv,
-             surv[1] if isinstance(surv, tuple) else surv),
-            (L("Küçük yazma cezası (I/O)", "Small-write penalty (I/Os)"), "", d["pen"], d["pen"]),
-        ])
+        if r is None:
+            st.warning(L(f"RAID {lv} {n} diskle kurulamaz: {why_not[0]} gerekir.",
+                         f"RAID {lv} cannot be built with {n} disks: it {why_not[1]}."))
+        else:
+            param_table([
+                ("En az disk", "Minimum disks", str(RAID_MIN_DISKS[lv]), str(RAID_MIN_DISKS[lv])),
+                ("Veri tutan disk", "Disks' worth of data",
+                 f"{r['data']} ({r['why'][0]})", f"{r['data']} ({r['why'][1]})"),
+                ("Kapasite oranı", "Capacity share",
+                 f"{r['formula'][0]} = %{r['pct']:.0f}", f"{r['formula'][1]} = {r['pct']:.0f} %"),
+                ("Kullanılabilir alan", "Usable space",
+                 f"{r['data']} × {size} TB = {r['usable']} TB ({n} × {size} = {n * size} TB ham)",
+                 f"{r['data']} × {size} TB = {r['usable']} TB (of {n * size} TB raw)"),
+                ("Kaç disk kaybına dayanır", "Disk failures survived", *r["surv"]),
+                ("Küçük yazma cezası (I/O)", "Small-write penalty (I/Os)", str(r["pen"]), str(r["pen"])),
+            ])
 
     st.markdown(f"**{L('Neden var', 'Why it exists')}:** "
                 f"{note(d['why_tr'], d['why_en'])}", unsafe_allow_html=True)
@@ -1441,32 +1658,37 @@ def demo_raid_levels(key="w11_raidlv"):
                 f"{note(d['use_tr'], d['use_en'])}", unsafe_allow_html=True)
 
     st.markdown(L(
-        "**Seviyelerin karşılaştırması** (n = disk sayısı)",
-        "**Comparing the levels** (n = number of disks)"))
-    rows = "".join(
-        f"<tr style='background:{'#EEF3FF' if k == lv else 'transparent'}'>"
-        f"<td style='padding:5px 8px;font-weight:700'>RAID {k}</td>"
-        f"<td style='padding:5px 8px'>{RAID_MIN_DISKS[k]}</td>"
-        f"<td style='padding:5px 8px'>{v['cap']}</td>"
-        f"<td style='padding:5px 8px;white-space:nowrap'>{_surv(v['surv'])}</td>"
-        f"<td style='padding:5px 8px'>{v['pen']}</td>"
-        "</tr>"
-        for k, v in RAID_LEVELS.items())
+        f"**Seviyelerin karşılaştırması** — {n} disk × {size} TB",
+        f"**Comparing the levels** — {n} disks × {size} TB"))
+    td = "<td style='padding:5px 8px'>"
+    rows = []
+    for k in RAID_LEVELS:
+        rk, no = raid_numbers(k, n, size)
+        cells = ([f"{rk['formula'][1 if en_only() else 0]} = {rk['pct']:.0f} %", f"{rk['usable']} TB",
+                  L(*rk["surv"]) if rk["surv"][0] != rk["surv"][1] else rk["surv"][0], str(rk["pen"])]
+                 if rk else [f"— ({L(*no)})", "—", "—", "—"])
+        rows.append(f"<tr style='background:{'#EEF3FF' if k == lv else 'transparent'}'>"
+                    f"<td style='padding:5px 8px;font-weight:700'>RAID {k}</td>"
+                    f"{td}{RAID_MIN_DISKS[k]}</td>" + "".join(f"{td}{c}</td>" for c in cells) + "</tr>")
     th = f"<th style='text-align:left;padding:4px 8px;font-size:.78rem;color:{MUTED}'>"
     st.markdown(
         f"<table style='width:100%;border-collapse:collapse;font-size:.9rem'><tr>"
         f"{th}{L('seviye', 'level')}</th>{th}{L('en az disk', 'min disks')}</th>"
-        f"{th}{L('kapasite', 'capacity')}</th>{th}{L('dayanır', 'survives')}</th>"
-        f"{th}{L('küçük yazma cezası', 'small-write penalty')}</th></tr>{rows}</table>",
+        f"{th}{L('kapasite', 'capacity')}</th>{th}{L('kullanılabilir', 'usable')}</th>"
+        f"{th}{L('dayanır', 'survives')}</th>"
+        f"{th}{L('küçük yazma cezası', 'small-write penalty')}</th></tr>{''.join(rows)}</table>",
         unsafe_allow_html=True)
-    st.caption(L("Küçük yazma cezası: tek bir bloğu değiştirmek için gereken disk I/O sayısı. "
-                 "RAID 1 ve 10'da veri iki diske yazılır (2). RAID 5: eski veri + eski parite okunur, "
-                 "yeni veri + yeni parite yazılır (4). RAID 6: iki parite olduğu için 6. "
-                 "Örnek: 4 diskli RAID 5'te kapasite (4−1)/4 = %75; 3 diskte 2/3 ≈ %67.",
-                 "Small-write penalty: disk I/Os needed to change one block. RAID 1 and 10 write "
-                 "the data to two disks (2). RAID 5 reads old data + old parity and writes new data + "
-                 "new parity (4). RAID 6 has two parities, so 6. Example: a 4-disk RAID 5 keeps "
-                 "(4−1)/4 = 75 % of capacity; 3 disks keep 2/3 ≈ 67 %."))
+    st.caption(L(
+        f"Kapasite = veri tutan disk ÷ toplam disk. Küçük yazma cezası: tek bir bloğu değiştirmek "
+        f"için gereken disk I/O sayısı. RAID 0: 1 yazma. RAID 1: veri {n} diskin hepsine yazılır "
+        f"({n}). RAID 10: veri bir ayna çiftine yazılır (2). RAID 5: eski veri + eski parite okunur, "
+        f"yeni veri + yeni parite yazılır (2 + 2 = 4). RAID 6: iki parite olduğu için 3 + 3 = 6. "
+        f"Ceza disk sayısına bağlı değildir (RAID 1 hariç).",
+        f"Capacity = disks' worth of data ÷ total disks. Small-write penalty: disk I/Os needed to "
+        f"change one block. RAID 0: one write. RAID 1: the data goes to all {n} disks ({n}). RAID 10: "
+        f"it goes to one mirror pair (2). RAID 5 reads old data + old parity and writes new data + "
+        f"new parity (2 + 2 = 4). RAID 6 has two parities, so 3 + 3 = 6. The penalty does not "
+        f"depend on the disk count (except RAID 1)."))
 
 
 def demo_raid_all(key="w11_raid"):
@@ -1484,6 +1706,14 @@ def slide(k, t_tr, t_en, b_tr, b_en, **kw):
     return d
 
 
+_A = access_times(**ACCESS_REF)
+_T = {p: policy_moves(SCHED_REF["head"], SCHED_REF["queue"], p) for p in
+      ["FCFS", "SSTF", "SCAN", "LOOK", "C-SCAN", "C-LOOK"]}
+_TOT = " · ".join(f"{p} {v[2]}" for p, v in _T.items())
+_Q = ", ".join(map(str, SCHED_REF["queue"]))
+_X = lba_to_chs(**CHS_REF)
+_IO = {m: io_numbers(m, *IO_REF.values()) for m in IO_MODES}
+
 SLIDES = [
     slide("WEEK 11 · DEPOLAMA / STORAGE",
           "Aynı dosya, aynı disk, iki farklı süre",
@@ -1493,47 +1723,57 @@ SLIDES = [
           "<p>A 64 KB file is sixteen 4 KB blocks. Read them contiguously and the head seeks "
           "once; scatter them and it seeks sixteen times. Same hardware, different layout.</p>",
           terms=["Seek", "Rotational latency", "Transfer"], defs=DEF_HDD, demo="disk", video="v1",
-          say_tr=["Tahtaya iki çubuk çizin: 14 ms ve 212 ms. Soru: aynı dosya, aynı disk — fark nerede? "
+          say_tr=[f"Tahtaya iki çubuk çizin: {_A['seq']:.0f} ms ve {_A['rnd']:.0f} ms. Soru: aynı dosya, aynı disk — fark nerede? "
                   "Cevabı vermeyin; üç maliyeti gösterene kadar bekletin."],
-          say_en=["Draw two bars: 14 ms and 212 ms. Ask where the difference comes from; do not answer yet."]),
+          say_en=[f"Draw two bars: {_A['seq']:.0f} ms and {_A['rnd']:.0f} ms. Ask where the difference comes from; do not answer yet."]),
     slide("ERİŞİM SÜRESİ / ACCESS TIME",
           "T = seek + rotasyon + transfer",
           "T = seek + rotation + transfer",
           "<p>Seek <b>mesafeye</b>, rotasyon <b>zamana</b>, transfer <b>boyuta</b> bağlıdır. "
-          "7 200 RPM'de 9 + 4.17 + 0.07 = <b>13.24 ms</b> (rastgele 4 KB okuma).</p>",
+          f"7 200 RPM'de {ACCESS_REF['seek']:g} + {_A['rot']:.2f} + {_A['transfer']:.2f} = "
+          f"<b>{_A['total']:.2f} ms</b> (rastgele 4 KB okuma).</p>",
           "<p>Seek depends on distance, rotation on timing, transfer on size. At 7 200 RPM: "
-          "9 + 4.17 + 0.07 = <b>13.24 ms</b> per random 4 KB read.</p>",
+          f"{ACCESS_REF['seek']:g} + {_A['rot']:.2f} + {_A['transfer']:.2f} = <b>{_A['total']:.2f} ms</b> "
+          f"per random 4 KB read.</p>",
           demo="access", video="v1",
-          qa=[("Transfer neden bu kadar küçük?", "4 KB, bir turun binde biri kadar sürer; baskın maliyet mekaniktir.",
-               "Why is transfer so small?", "4 KB is a thousandth of a revolution; the cost is mechanical.")]),
+          qa=[("Transfer neden bu kadar küçük?",
+               f"4 KB = {_A['sectors']} sektör; bir turda {_g(ACCESS_REF['spt'])} sektör geçer, yani "
+               f"transfer turun {_A['sectors']}/{_g(ACCESS_REF['spt'])}'i = {_A['transfer']:.3f} ms. "
+               f"Baskın maliyet mekaniktir (seek + rotasyon = {ACCESS_REF['seek'] + _A['rot']:.2f} ms).",
+               "Why is transfer so small?",
+               f"4 KB = {_A['sectors']} sectors; {_g(ACCESS_REF['spt'])} sectors pass in one turn, so the "
+               f"transfer is {_A['sectors']}/{_g(ACCESS_REF['spt'])} of a turn = {_A['transfer']:.3f} ms. "
+               f"The cost is mechanical (seek + rotation = {ACCESS_REF['seek'] + _A['rot']:.2f} ms).")]),
     slide("GEOMETRİ / GEOMETRY",
           "Track, sector, cylinder ve LBA→CHS hesabı",
           "Track, sector, cylinder, and the LBA→CHS sum",
-          "<p>Eski adresleme: 16 head × 63 sector = 1 008 sector/cylinder. "
-          "<code>LBA 12345</code> → <b>C=12, H=3, S=60</b>. Modern diskler bunu düz blok "
+          f"<p>Eski adresleme: {CHS_REF['heads']} head × {CHS_REF['spt']} sector = {_g(_X['per_cyl'])} "
+          f"sector/cylinder. <code>LBA {CHS_REF['lba']}</code> → <b>C={_X['c']}, H={_X['h']}, S={_X['s']}</b>. "
+          "Modern diskler bunu düz blok "
           "numarasıyla saklar; geometri yine de her seek'i fiyatlandırır.</p>"
           "<p style='font-size:.9em'>Formül: C = LBA ÷ (H×S), H = (LBA ÷ S) mod H, "
           "sektör = LBA mod S (tam sayı bölme). Burada, videodaki gibi, sektörler 0'dan sayılır; "
-          "klasik CHS sektörleri 1'den başlattığı için aynı adres orada <b>S=61</b> yazılır.</p>",
-          "<p>Legacy addressing: 16 heads × 63 sectors = 1 008 sectors/cylinder. "
-          "<code>LBA 12345</code> → <b>C=12, H=3, S=60</b>. Modern drives hide this behind a "
+          f"klasik CHS sektörleri 1'den başlattığı için aynı adres orada <b>S={_X['s'] + 1}</b> yazılır.</p>",
+          f"<p>Legacy addressing: {CHS_REF['heads']} heads × {CHS_REF['spt']} sectors = {_g(_X['per_cyl'])} "
+          f"sectors/cylinder. <code>LBA {CHS_REF['lba']}</code> → <b>C={_X['c']}, H={_X['h']}, S={_X['s']}</b>. "
+          "Modern drives hide this behind a "
           "flat block number, but geometry still prices every seek.</p>"
           "<p style='font-size:.9em'>Formula: C = LBA ÷ (H×S), H = (LBA ÷ S) mod H, "
           "sector = LBA mod S (integer division). Sectors are counted from 0 here, as in the "
-          "video; classic CHS numbers sectors from 1, so the same address is written <b>S=61</b> "
+          f"video; classic CHS numbers sectors from 1, so the same address is written <b>S={_X['s'] + 1}</b> "
           "there.</p>",
-          video="v1",
-          say_tr=["Bölmeyi tahtada yapın: 12 345 ÷ 1 008 = 12 kalan 249; 249 ÷ 63 = 3 kalan 60."],
-          say_en=["Do the division on the board: 12 345 ÷ 1 008 = 12 remainder 249; 249 ÷ 63 = 3 remainder 60."]),
+          demo="chs", video="v1",
+          say_tr=[f"Bölmeyi tahtada yapın: {_g(CHS_REF['lba'])} ÷ {_g(_X['per_cyl'])} = {_X['c']} kalan "
+                  f"{_X['rest']}; {_X['rest']} ÷ {CHS_REF['spt']} = {_X['h']} kalan {_X['s']}."],
+          say_en=[f"Do the division on the board: {_g(CHS_REF['lba'])} ÷ {_g(_X['per_cyl'])} = {_X['c']} "
+                  f"remainder {_X['rest']}; {_X['rest']} ÷ {CHS_REF['spt']} = {_X['h']} remainder {_X['s']}."]),
     slide("DİSK ZAMANLAMA / DISK SCHEDULING",
           "Altı politika, tek kuyruk",
           "Same queue, six policies",
-          "<p>Kuyruk <code>98, 183, 37, 122, 14, 124</code>, kafa 53'te. OS kolu hızlandıramaz; "
-          "sırayı seçer. Toplam hareket: FCFS 579 · SSTF 208 · SCAN 331 · LOOK 299 · C-SCAN 382 · "
-          "C-LOOK 322.</p>",
-          "<p>Queue <code>98, 183, 37, 122, 14, 124</code>, head at 53. The OS cannot make the "
-          "arm faster; it chooses the order. Totals: FCFS 579 · SSTF 208 · SCAN 331 · LOOK 299 · "
-          "C-SCAN 382 · C-LOOK 322.</p>",
+          f"<p>Kuyruk <code>{_Q}</code>, kafa {SCHED_REF['head']}'te. OS kolu hızlandıramaz; "
+          f"sırayı seçer. Toplam hareket: {_TOT}.</p>",
+          f"<p>Queue <code>{_Q}</code>, head at {SCHED_REF['head']}. The OS cannot make the "
+          f"arm faster; it chooses the order. Totals: {_TOT}.</p>",
           terms=["SSTF", "SCAN", "C-SCAN", "Starvation"], demo="sched", video="v2",
           yt="dextutor",
           qa=[("SSTF en iyi toplamı veriyor; neden kullanmayalım?",
@@ -1612,7 +1852,8 @@ SLIDES = [
 ]
 
 DEMOS = {"disk": demo_disk, "access": demo_access, "sched": demo_scheduling,
-         "flash": demo_flash, "raid": demo_raid, "raidall": demo_raid_all, "io": demo_io}
+         "flash": demo_flash, "raid": demo_raid, "raidall": demo_raid_all, "io": demo_io,
+         "chs": demo_chs}
 
 
 # ------------------------------------------------------------------ deck
@@ -1623,9 +1864,12 @@ def render_deck():
     i = max(0, min(st.session_state[key], n - 1))
     s = SLIDES[i]
 
+    kicker = s["kicker"]
+    if en_only():                       # "ERİŞİM SÜRESİ / ACCESS TIME" → "ACCESS TIME"
+        kicker = " · ".join(part.split(" / ")[-1] for part in kicker.split(" · "))
     st.markdown(f"<div style='color:{ACCENT};font-weight:700;letter-spacing:.08em;"
-                f"font-size:.78rem'>{s['kicker']}</div>", unsafe_allow_html=True)
-    st.markdown(f"### {s['title_tr']}")
+                f"font-size:.78rem'>{kicker}</div>", unsafe_allow_html=True)
+    st.markdown(f"### {s['title_en'] if en_only() else s['title_tr']}")
     if not en_only():
         st.markdown(f"<div style='color:{MUTED};font-size:1.05rem;font-weight:600;"
                     f"margin-top:-.6rem'>{s['title_en']}</div>", unsafe_allow_html=True)
@@ -1635,7 +1879,8 @@ def render_deck():
     render_terms(s.get("terms"))
 
     if s.get("demo"):
-        st.markdown("<div class='demo-label'>LIVE DEMO · CANLI DEMO</div>", unsafe_allow_html=True)
+        st.markdown("<div class='demo-label'>" + ("LIVE DEMO" if en_only() else "CANLI DEMO · LIVE DEMO")
+                    + "</div>", unsafe_allow_html=True)
         DEMOS[s["demo"]](key=f"deck{i}")
 
     if s.get("video"):
@@ -1673,14 +1918,19 @@ def render_deck():
 QUIZ = [
     ("7 200 RPM diskte ortalama rotational latency kaç ms?",
      "What is the average rotational latency on a 7 200 RPM drive?",
-     ["4.17", "8.33", "9.00", "13.24"], 0,
-     "Bir tur 8.33 ms; ortalama yarım tur = 4.17 ms.", "One revolution is 8.33 ms; half is 4.17 ms."),
-    ("Head 53, kuyruk 98,183,37,122,14,124. FCFS toplam hareket?",
-     "Head 53, queue 98,183,37,122,14,124. FCFS total movement?",
-     ["208", "331", "579", "382"], 2, "45+85+146+85+108+110 = 579.", "45+85+146+85+108+110 = 579."),
+     [f"{_A['rot']:.2f}", f"{_A['rev']:.2f}", f"{ACCESS_REF['seek']:.2f}", f"{_A['total']:.2f}"], 0,
+     f"Bir tur 60 000 ÷ 7 200 = {_A['rev']:.2f} ms; ortalama yarım tur = {_A['rev']:.2f} ÷ 2 = {_A['rot']:.2f} ms.",
+     f"One revolution is 60 000 ÷ 7 200 = {_A['rev']:.2f} ms; half of it is {_A['rot']:.2f} ms."),
+    (f"Head {SCHED_REF['head']}, kuyruk {_Q}. FCFS toplam hareket?",
+     f"Head {SCHED_REF['head']}, queue {_Q}. FCFS total movement?",
+     [str(_T[p][2]) for p in ("SSTF", "SCAN", "FCFS", "C-SCAN")], 2,
+     "+".join(map(str, _T["FCFS"][1])) + f" = {_T['FCFS'][2]} (geliş sırası).",
+     "+".join(map(str, _T["FCFS"][1])) + f" = {_T['FCFS'][2]} (arrival order)."),
     ("Aynı kuyrukta SSTF toplamı?",
      "SSTF total on the same queue?",
-     ["208", "299", "338", "579"], 0, "16+23+84+24+2+59 = 208.", "16+23+84+24+2+59 = 208."),
+     [str(_T[p][2]) for p in ("SSTF", "LOOK", "C-LOOK", "FCFS")], 0,
+     "+".join(map(str, _T["SSTF"][1])) + f" = {_T['SSTF'][2]} (her adımda en yakın istek).",
+     "+".join(map(str, _T["SSTF"][1])) + f" = {_T['SSTF'][2]} (closest request each time)."),
     ("Flash'ta 4 KB'lik sayfayı yerinde güncelleyememenizin nedeni?",
      "Why can a 4 KB flash page not be updated in place?",
      ["Sayfa çok küçük / The page is too small",
@@ -1694,10 +1944,13 @@ QUIZ = [
      "hesaplandığı için A3 de gerekir.",
      "XOR is its own inverse: the XOR of the three surviving blocks gives the lost one. "
      "The parity covers three blocks, so A3 is needed too."),
-    ("8 sector × 50 µs transferde DMA'nın CPU yükü yaklaşık?",
-     "CPU overhead of DMA on an 8 × 50 µs transfer?",
-     ["15 µs", "45 µs", "400 µs", "0 µs"], 0,
-     "10 µs kurulum + 5 µs ISR = 15 µs.", "10 µs setup + 5 µs ISR = 15 µs."),
+    (f"{IO_REF['sectors']} sector × {IO_REF['per']} µs transferde DMA'nın CPU yükü yaklaşık?",
+     f"CPU overhead of DMA on an {IO_REF['sectors']} × {IO_REF['per']} µs transfer?",
+     [f"{_IO['dma']['overhead']} µs", f"{_IO['intr']['overhead']} µs", f"{_IO['poll']['overhead']} µs", "0 µs"], 0,
+     f"{DMA_SETUP_US} µs kurulum + {IO_REF['isr']} µs ISR = {_IO['dma']['overhead']} µs (interrupt: "
+     f"{_IO['intr']['overhead']} µs, polling: {_IO['poll']['overhead']} µs).",
+     f"{DMA_SETUP_US} µs setup + {IO_REF['isr']} µs ISR = {_IO['dma']['overhead']} µs (interrupts: "
+     f"{_IO['intr']['overhead']} µs, polling: {_IO['poll']['overhead']} µs)."),
 ]
 
 
@@ -1706,8 +1959,10 @@ def render_quiz():
                 L("soru", "questions") + "**")
     score = answered = 0
     for i, (q_tr, q_en, opts, ans, why_tr, why_en) in enumerate(QUIZ):
-        q = q_tr if en_only() else (q_tr if q_tr == q_en else f"{q_tr}  \n{q_en}")
-        choice = st.radio(q, opts, index=None, key=f"w11_q{i}")
+        q = q_en if en_only() else (q_tr if q_tr == q_en else f"{q_tr}  \n{q_en}")
+        # options written as "tr / en" show only the English half in English mode
+        shown = {o: (o.split(" / ", 1)[1] if en_only() and " / " in o else o) for o in opts}
+        choice = st.radio(q, opts, index=None, format_func=lambda o: shown[o], key=f"w11_q{i}")
         if choice is not None:
             answered += 1
             if opts.index(choice) == ans:
@@ -1715,7 +1970,7 @@ def render_quiz():
                 st.success(why_en if en_only() else f"{why_tr} / {why_en}")
             else:
                 st.error((f"Doğrusu: **{opts[ans]}**. {why_tr}" if not en_only()
-                          else f"Correct answer: **{opts[ans]}**. {why_en}"))
+                          else f"Correct answer: **{shown[opts[ans]]}**. {why_en}"))
     if answered == len(QUIZ):
         st.info(f"{score}/{len(QUIZ)} — " + L("yanlışların videosunu tekrar izleyin.",
                                               "re-watch the video for the ones you missed."))
@@ -1727,10 +1982,11 @@ def render_quiz():
 
 # ------------------------------------------------------------------ entry
 def render():
-    st.header("💾 Week 11 — Depolama ve I/O · Storage & I/O Systems")
-    st.caption("Aynı dört katman: uygulama kodu → kernel → sitede çalıştır → sonuç. "
-               "Her slaytta kapalı eğitmen paneli, video ve hesap adımları vardır. · "
-               "Same four layers, with instructor notes and videos on every slide.")
+    st.header("💾 Week 11 — " + L("Depolama ve I/O", "Storage & I/O Systems"))
+    st.caption(L("Aynı dört katman: uygulama kodu → kernel → sitede çalıştır → sonuç. "
+                 "Her slaytta kapalı eğitmen paneli, video ve hesap adımları vardır.",
+                 "Same four layers: application code → kernel → run it on the site → result. "
+                 "Every slide has collapsed instructor notes, a video and the worked steps."))
 
     tabs = st.tabs(["🎓 Lecture Mode", "1 Access Time", "2 Scheduling", "3 Flash / SSD",
                     "4 RAID", "5 I/O", "🎬 Videos", "✍️ Quiz"])
@@ -1740,6 +1996,10 @@ def render():
         st.subheader(L("Bir 4 KB okuma neden 13 ms?", "Why does a 4 KB read cost 13 ms?"))
         video_block("v1", "tab1")
         demo_access("tab1")
+        st.divider()
+        st.markdown("**" + L("LBA → CHS: blok numarası diskte nerede?",
+                             "LBA → CHS: where does a block number live on the disk?") + "**")
+        demo_chs("tab1_chs")
     with tabs[2]:
         st.subheader(L("Altı politika, tek kuyruk", "Six policies, one queue"))
         video_block("v2", "tab2")
