@@ -1940,6 +1940,12 @@ SLIDES = [
           "<p>Pages (4 KB) are read and written; blocks (256 KB, 64 pages) are erased. A page "
           "cannot be rewritten in place: the controller writes elsewhere and updates the <b>FTL</b>.</p>",
           terms=["FTL", "Garbage collection", "Write amplification"], defs=DEF_SSD,
+          qa=[("HDD'de rastgele erişim neden SSD'den yavaş?",
+               "HDD her blokta seek + rotasyon bekler (13 ms); flash'ta hareketli parça yoktur, "
+               "sayfa ~50 µs'de okunur. Flash'ın kendi bedelleri erase, GC ve aşınmadır.",
+               "Why is random access slower on an HDD than on an SSD?",
+               "The HDD pays seek + rotation per block (13 ms); flash has no moving parts and reads "
+               "a page in ~50 µs. Flash pays elsewhere: erase, GC and wear.")],
           demo="flash", video="v3"),
     slide("FLASH · ÇÖP TOPLAMA / GC",
           "Garbage collection ve write amplification",
@@ -2000,7 +2006,13 @@ SLIDES = [
           "<p>Striping buys throughput, mirroring buys safety, parity buys safety at a lower "
           "capacity cost. XOR is its own inverse, so a lost block can be rebuilt.</p>",
           terms=["RAID", "Parity"], defs=DEF_RAID, demo="raidall", video="v4",
-          qa=[("RAID 5'te küçük yazma neden 4 I/O?",
+          qa=[("RAID, yanlışlıkla silinen dosyayı kurtarır mı?",
+               "Hayır. RAID bir disk arızasına karşı erişilebilirlik sağlar; silme ve bozulma her "
+               "kopyaya yansır. Yedek ayrı bir şeydir.",
+               "Does RAID protect a file from accidental deletion?",
+               "No. RAID is availability after a drive failure; deletion and corruption hit every "
+               "copy. That is what backups are for."),
+              ("RAID 5'te küçük yazma neden 4 I/O?",
                "Eski veri + eski parite okunur, yeni veri + yeni parite yazılır.",
                "Why does a small write cost 4 I/Os on RAID 5?",
                "Read old data and parity; write new data and parity.")]),
