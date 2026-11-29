@@ -279,8 +279,8 @@ def demo_access(key="w11_access"):
                        format_func=lambda v: f"{v:,} RPM", key=f"{key}_rpm")
     seek = c2.slider(L("Ortalama seek (ms)", "Average seek (ms)"), 0.0, 15.0, 9.0, 0.5,
                      key=f"{key}_seek")
-    spt = c3.number_input(L("Track başına sector", "Sectors per track"), 200, 4000, 1000,
-                          100, key=f"{key}_spt")
+    spt = c3.slider(L("Track başına sector", "Sectors per track"), 200, 4000, 1000, 100,
+                    key=f"{key}_spt")
     blk = c4.selectbox(L("Blok", "Block size"), [4, 8, 16], index=0,
                        format_func=lambda v: f"{v} KB", key=f"{key}_blk")
     n = st.slider(L("İş yükündeki blok sayısı", "Blocks in the workload"), 1, 64, 16,
@@ -329,6 +329,12 @@ def demo_access(key="w11_access"):
 
     with st.expander("🧮 " + L("Sayılar nereden geliyor? Adım adım", "Where do the numbers come from?"),
                      expanded=True):
+        st.markdown(
+            f"<div style='background:#EEF3FF;border:1px solid #C9D8FF;border-radius:10px;"
+            f"padding:6px 10px;font-size:.88rem;color:#1E3A8A;margin-bottom:6px'>"
+            f"{L('Bu tablo şu ayarlarla hesaplandı', 'This table was computed with')}: "
+            f"<b>{rpm:,} RPM · {seek:.1f} ms seek · {spt:,} sector/track · {blk} KB · {n} blok</b>"
+            f"</div>".replace(",", " "), unsafe_allow_html=True)
         st.markdown(L(
             "**60 000 nereden geliyor?** Bir dakika 60 saniyedir; milisaniye cinsinden "
             "60 × 1 000 = **60 000 ms**. Disk dakikada `RPM` tur attığı için bir turun süresi "
@@ -394,9 +400,9 @@ def demo_access(key="w11_access"):
                          "Same reference drive as video 1: 7 200 RPM, 9 ms seek, 1 000 sectors/track."))
         else:
             st.caption(L(
-                f"Video 1'den farklı ayarlar: {rpm:,} RPM, {seek:.1f} ms seek, {spt:,} sector/track — "
+                f"Video 1'den farklı ayarlar: {rpm:,} RPM · {seek:.1f} ms seek · {spt:,} sector/track — "
                 f"bu yüzden sayılar video ile aynı değil.",
-                f"Different from video 1: {rpm:,} RPM, {seek:.1f} ms seek, {spt:,} sectors/track — "
+                f"Different from video 1: {rpm:,} RPM · {seek:.1f} ms seek · {spt:,} sectors/track — "
                 f"so the numbers differ from the clip.").replace(",", " "))
 
 
@@ -447,7 +453,7 @@ def demo_scheduling(key="w11_sched"):
     c1, c2 = st.columns([3, 1])
     text = c1.text_input(L("İstek kuyruğu (0–199, virgülle)", "Request queue (0–199, comma)"),
                          "98, 183, 37, 122, 14, 124", key=f"{key}_q")
-    head = c2.number_input(L("Kafa", "Head"), 0, 199, 53, key=f"{key}_h")
+    head = c2.slider(L("Kafa", "Head"), 0, 199, 53, key=f"{key}_h")
     q = parse_queue(text)
     if not q:
         st.info(L("En az bir istek girin.", "Enter at least one request."))
