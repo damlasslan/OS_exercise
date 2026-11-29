@@ -12,6 +12,8 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
+from weeks.week11 import render as render_week11
+
 OSTEP_URL = "https://github.com/remzi-arpacidusseau/ostep-homework/archive/refs/heads/master.zip"
 BASE_DIR = Path(__file__).parent
 ASSETS = BASE_DIR / "assets"
@@ -3668,7 +3670,8 @@ def main():
     with langcol:
         st.radio("Instructor notes", ["Türkçe + EN", "English"], key="notes_lang")
     tabs = st.tabs(["🎓 Lecture Mode", "Overview", "1 Process States", "2 Threads & Data Race",
-                    "3 CPU Scheduling", "4 Real-World Systems", "Instructor Notes"])
+                    "3 CPU Scheduling", "4 Real-World Systems", "💾 Week 11 · Storage & I/O",
+                    "Instructor Notes"])
 
     with tabs[0]:
         render_lecture_mode()
@@ -3738,6 +3741,9 @@ def main():
         render_sector_mode()
 
     with tabs[6]:
+        render_week11()
+
+    with tabs[7]:
         st.header("Suggested classroom script")
         st.markdown("""
         Every live demo follows **four layers**:

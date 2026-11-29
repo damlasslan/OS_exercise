@@ -1,0 +1,96 @@
+1
+00:00:00,100 --> 00:00:17,613
+Two programs read the same sixty-four kilobytes from the same disk. One finishes in
+fourteen milliseconds. The other takes two hundred and twelve. Same file, same
+hardware. The only difference is where the blocks sit. By the end of this video you
+will be able to explain every millisecond of that gap.
+
+2
+00:00:18,163 --> 00:00:29,628
+A hard disk pays three separate costs for every block it delivers: seek time,
+rotational latency, and transfer time. Everything else in this video is about making
+those three numbers concrete.
+
+3
+00:00:30,028 --> 00:00:45,122
+Start with the geometry. Data lives on platters: rigid disks coated with magnetic
+material, spinning at a constant speed. Each surface has a read-write head on the
+end of an actuator arm, and the arm moves the head in and out, never sideways across
+the surface.
+
+4
+00:00:45,522 --> 00:01:05,973
+As the platter spins, the head traces a circle. Each circle is a track. Tracks are
+cut into sectors, the smallest addressable unit, typically five hundred twelve
+bytes. And the same track position on every platter surface forms a cylinder. That
+vertical stack matters: changing cylinder costs a seek, staying inside it costs only
+rotation.
+
+5
+00:01:06,373 --> 00:01:30,513
+Older drives addressed data with three numbers: cylinder, head, and sector. Take
+logical block twelve thousand three hundred forty-five, on a drive with sixteen
+heads and sixty-three sectors per track, so one thousand and eight sectors per
+cylinder. Divide by one thousand and eight: cylinder twelve, remainder two hundred
+forty-nine. Divide the remainder by sixty-three: head three, sector sixty.
+
+6
+00:01:30,913 --> 00:01:39,299
+So access time equals seek plus rotational latency plus transfer. Let us price each
+term on a seven thousand two hundred RPM drive.
+
+7
+00:01:39,699 --> 00:01:55,890
+Seek time is the arm's travel time. A full stroke, from the innermost to the
+outermost track, is about fifteen milliseconds. Average seek is around nine, because
+requests are spread out. Notice that this cost depends on distance, which is exactly
+why the order of requests will matter.
+
+8
+00:01:56,290 --> 00:02:16,479
+Rotational latency is the wait for the right sector to arrive under the head. At
+seven thousand two hundred revolutions per minute, one turn takes sixty divided by
+seven thousand two hundred: eight point three three milliseconds. On average you
+wait half a turn, so four point one seven milliseconds. This cost does not depend on
+distance at all.
+
+9
+00:02:16,879 --> 00:02:36,157
+Transfer time is the streaming itself. If a track holds one thousand sectors and
+completes one turn in eight point three three milliseconds, each sector takes about
+eight point three microseconds. A four kilobyte block is eight sectors, so roughly
+sixty-seven microseconds. Compare that with the seek: transfer is almost free.
+
+10
+00:02:36,557 --> 00:02:52,155
+Now put the three together for one random four kilobyte read: nine milliseconds of
+seek, four point one seven of rotation, zero point zero seven of transfer. Thirteen
+point two four milliseconds. Pause the video here and check the arithmetic on your
+own.
+
+11
+00:02:56,555 --> 00:03:17,789
+Sixty-four kilobytes is sixteen blocks. Read them sequentially: one seek, one
+rotational wait, then sixteen transfers while the head stays in place. About
+fourteen milliseconds. Now scatter those same sixteen blocks across the disk:
+sixteen seeks and sixteen rotational waits. Two hundred and eleven milliseconds, for
+identical data.
+
+12
+00:03:18,189 --> 00:03:35,198
+That is a factor of fifteen on this queue, and it gets worse with smaller blocks. A
+single track streams about sixty-one megabytes per second. Four kilobyte random
+reads deliver seventy-five per second: zero point three megabytes per second. Two
+hundred times slower on the same hardware.
+
+13
+00:03:35,598 --> 00:03:45,590
+The operating system cannot make the arm faster. But it can choose which request to
+serve next, so that the arm travels less. That is disk scheduling, and it is the
+next video.
+
+14
+00:03:45,990 --> 00:04:00,299
+To recap: seek depends on distance, rotation depends on timing, transfer depends on
+size. One random four kilobyte read costs about thirteen milliseconds, and the order
+of requests decides how many times you pay that price.

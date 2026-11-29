@@ -1,0 +1,66 @@
+1
+00:00:00,100 --> 00:00:14,131
+The CPU executes an instruction in about a nanosecond. A disk delivers a sector in
+about fifty microseconds. That is a factor of fifty thousand. The question of this
+video is simple: while the device works, what is the CPU doing?
+
+2
+00:00:14,681 --> 00:00:28,405
+Fix the scenario. We read four kilobytes: eight sectors, fifty microseconds each, so
+the device needs four hundred microseconds. The CPU has plenty of other work
+waiting. The only question is how much of that work it gets done.
+
+3
+00:00:28,805 --> 00:00:46,443
+First, polling. The CPU issues the command and then sits in a loop, reading the
+status register every microsecond. Four hundred polls, one microsecond each. The
+transfer completes, and the CPU spent the entire four hundred microseconds asking a
+question it could have been told the answer to.
+
+4
+00:00:46,843 --> 00:01:04,506
+Interrupts invert the relationship. The CPU starts the transfer and goes back to
+work. When a sector lands, the device raises an interrupt, the CPU runs a five
+microsecond handler, and returns. Eight sectors, forty microseconds of handler time,
+plus five to issue the command.
+
+5
+00:01:04,906 --> 00:01:24,826
+Forty-five microseconds out of four hundred is about eleven percent. The CPU gets
+eighty-nine percent of its time for real work. But interrupts are not free: each one
+saves context, runs the handler, and restores context. At twenty thousand interrupts
+per second, that is ten percent of the machine gone before any application runs.
+
+6
+00:01:25,226 --> 00:01:42,040
+DMA goes one step further. The CPU programs a DMA controller with the memory
+address, the length, and the direction, then walks away. The controller moves the
+bytes straight into memory, sector after sector. Only when the whole block has
+arrived does it raise a single interrupt.
+
+7
+00:01:42,440 --> 00:02:04,002
+Compare the three on the same four hundred microsecond transfer. Polling burns four
+hundred microseconds: zero percent useful. Interrupts burn forty-five: eighty-nine
+percent useful. DMA burns fifteen: ninety-six percent useful. Same device, same
+data. Quick question before we continue: does DMA remove interrupts entirely?
+
+8
+00:02:07,902 --> 00:02:26,266
+So does DMA remove the need for interrupts? No. DMA removes the per-sector
+interrupt, but the completion interrupt still ends the transfer, errors still arrive
+as interrupts, and the next request is queued from the handler. DMA changes who
+moves the bytes, not who supervises the operation.
+
+9
+00:02:26,666 --> 00:02:45,332
+One last piece: how does the CPU reach the device at all? Either the device
+registers are mapped into the normal address space, so ordinary load and store
+instructions work, or they live in a separate port space reached by special input
+and output instructions. Memory-mapped I/O is what most modern systems use.
+
+10
+00:02:45,732 --> 00:02:55,577
+To recap: poll when the wait is short and predictable, interrupt when events are
+rare, and use DMA when you are moving a block. The numbers on the timeline are the
+exam answer.

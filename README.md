@@ -15,6 +15,7 @@ Live: https://damlasslan-os-exercise.streamlit.app/
 | 3 CPU Scheduling | FCFS / SJF / Round Robin Gantt charts for 2–4 processes |
 | 4 Real-World Systems | Banking, robotic surgery, ticket reservation, video streaming, video rendering — each with a synchronization demo, a scheduling demo (with tick tables) and the real mechanisms; then four engineering-decision slides (criteria per system, decision matrix, an interactive "choose the metric" exercise, who makes the scheduling decision) |
 | Instructor Notes | Teaching order and the four-layer pattern |
+| 💾 Week 11 · Storage & I/O | HDD access time, disk scheduling (6 policies), flash/SSD GC, RAID, polling/interrupts/DMA, the write() path — bilingual TR+EN, five live demos, six clips and two external explainers |
 
 Every live demo follows four layers: **application code → OS kernel pseudocode → run on site → observed result**.
 Each slide has a collapsed 📝 instructor panel (Turkish + English): notes, questions with answers, the board drawing and a board video.

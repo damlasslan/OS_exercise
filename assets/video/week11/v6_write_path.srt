@@ -1,0 +1,76 @@
+1
+00:00:00,100 --> 00:00:13,475
+A program calls write with four kilobytes. Three microseconds later, the call
+returns. But the data is not on the disk — the disk has not even been told yet.
+Understanding that gap is understanding the kernel I/O subsystem.
+
+2
+00:00:14,025 --> 00:00:34,405
+Here is the path. The application calls into the C library, which traps into the
+kernel. The virtual file system resolves the descriptor. The file system maps the
+byte offset to disk blocks. The page cache holds the data. The block layer orders
+the request. The driver programs the controller. And the device finally moves the
+bytes.
+
+3
+00:00:34,805 --> 00:00:50,177
+Start at the top. write takes a file descriptor, a buffer and a length. The kernel
+checks three things: the descriptor is valid, the file is open for writing, and the
+caller owns it. That costs about half a microsecond, including the switch into
+kernel mode.
+
+4
+00:00:50,577 --> 00:01:10,815
+Then the file system answers one question: which disk block holds byte eight
+thousand one hundred ninety-two? For ext4, an extent tree gives the answer directly:
+logical block two starts at physical block forty-four thousand five hundred twelve.
+Before changing metadata, ext4 writes its intent to a journal, so a crash can be
+replayed.
+
+5
+00:01:11,215 --> 00:01:29,495
+Now the important part. The data is copied into the page cache, the page is marked
+dirty, and write returns. The disk is not involved at all. A background flusher
+writes the page back later. That is why write can return in microseconds, and also
+why a crash can lose data the program already wrote.
+
+6
+00:01:29,895 --> 00:01:44,643
+The block layer turns file-system requests into device requests. It merges adjacent
+blocks: three separate writes to consecutive blocks become one three-block request.
+Then it schedules them, which is exactly the ordering problem from the disk
+scheduling video.
+
+7
+00:01:45,043 --> 00:02:01,827
+The driver converts the request into a command the controller understands: address,
+length, direction. The controller's DMA engine reads the blocks and writes them into
+memory. When the whole request is done, one interrupt fires, and the handler wakes
+the writer and clears the dirty bit.
+
+8
+00:02:02,227 --> 00:02:21,823
+So how long did it take? A buffered write returns in about three microseconds, but
+the data becomes durable thirteen milliseconds later. fsync waits for that flush.
+O_SYNC makes every write pay the full price. A read from the page cache is the
+mirror image: one microsecond instead of thirteen milliseconds.
+
+9
+00:02:22,223 --> 00:02:41,476
+The kernel wraps all of this in four services. Buffering absorbs the speed mismatch
+between producer and consumer. Caching skips the device when the data is already in
+memory. Spooling queues work for a slow exclusive device such as a printer. And
+device reservation makes sure two processes do not drive the same device at once.
+
+10
+00:02:41,876 --> 00:02:55,402
+Failures are handled at every layer. A transient error is retried. A persistent one
+becomes EIO. Bad blocks are remapped if the device supports it. And the journal
+keeps the file system consistent even if the machine dies mid-update.
+
+11
+00:02:55,802 --> 00:03:13,436
+To recap: the VFS names the bytes, the file system maps them to blocks, the page
+cache lets the call return early, the block layer orders the work, and DMA moves the
+data. Three microseconds to accept it, thirteen milliseconds to make it durable.
+Know which one your program asked for.

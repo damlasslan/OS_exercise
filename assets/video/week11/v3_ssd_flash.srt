@@ -1,0 +1,80 @@
+1
+00:00:00,100 --> 00:00:16,807
+A hard disk lets you overwrite four kilobytes in place. Flash does not. To change a
+single four kilobyte page, the device may have to copy live data and erase a two
+hundred fifty-six kilobyte block. That one constraint explains almost everything
+strange about solid-state drives.
+
+2
+00:00:17,357 --> 00:00:36,514
+Flash is organised in levels. Cells store bits. Cells are grouped into pages,
+typically four kilobytes. Pages are grouped into blocks, typically two hundred
+fifty-six kilobytes, so sixty-four pages per block. Reads and writes happen at page
+granularity. Erases happen at block granularity.
+
+3
+00:00:36,914 --> 00:00:50,161
+A read is the easy case: address a page, sense the cells, return four kilobytes. No
+erase, no copy, about fifty microseconds. Any page, in any order. That is why random
+reads are fast.
+
+4
+00:00:50,561 --> 00:01:05,516
+A write is different. Programming a flash cell can only change bits from one to
+zero. To turn them back to one you must erase — and erase works on a whole block,
+setting all sixty-four pages to one. So a page that already holds data cannot simply
+be overwritten.
+
+5
+00:01:05,916 --> 00:01:23,065
+The controller therefore writes out of place. The new version goes into a fresh
+page, and a mapping table, the flash translation layer, is updated. The old page is
+marked invalid — dead, but not erased. The file system still writes logical block
+seven; only the mapping changed.
+
+6
+00:01:23,465 --> 00:01:41,651
+Now the bill arrives. Reading a page takes about fifty microseconds. Programming one
+takes about three hundred. Erasing a block takes two milliseconds: the same as six
+or seven page programs, and it always touches two hundred fifty-six kilobytes. So
+what happens when a block fills up with dead pages?
+
+7
+00:01:45,551 --> 00:02:00,434
+That is when the controller runs garbage collection. It picks a block with few live
+pages, copies those live pages into a fresh block, updates their mappings, and then
+erases the old block. The erase is possible now because every page left in it is
+dead.
+
+8
+00:02:00,834 --> 00:02:19,013
+Those copies are invisible to the host, but they cost flash writes. That overhead is
+write amplification: bytes written to flash divided by bytes the host asked for. If
+a block is half live, reclaiming it copies thirty-two pages to free thirty-two, so
+each host page costs two pages of flash traffic.
+
+9
+00:02:19,413 --> 00:02:37,899
+There is a second limit: endurance. Each block tolerates a finite number of erase
+cycles, a few thousand for TLC. Rewrite the same logical blocks forever and those
+physical blocks die first. Wear leveling spreads writes across every block, and
+over-provisioning keeps spare blocks for garbage collection.
+
+10
+00:02:38,299 --> 00:02:48,775
+The operating system helps with TRIM. When you delete a file, the OS tells the
+device which pages no longer matter. Garbage collection can then skip them instead
+of copying dead data.
+
+11
+00:02:49,175 --> 00:03:06,688
+Put the numbers side by side. Random four kilobyte reads: fifty microseconds,
+hundreds of thousands per second. Sequential throughput: gigabytes per second. But
+writes pay amplification and endurance. An SSD is not a faster disk — it is a
+different device with different rules.
+
+12
+00:03:07,088 --> 00:03:21,771
+To recap: read at page granularity, write out of place, erase whole blocks, and let
+garbage collection clean up — at the cost of write amplification. That cost is why
+TRIM exists, and why the controller, not the file system, owns the layout.

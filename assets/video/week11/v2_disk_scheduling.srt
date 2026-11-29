@@ -1,0 +1,80 @@
+1
+00:00:00,100 --> 00:00:17,665
+Here is a queue of six requests on a disk with tracks zero to one hundred
+ninety-nine. The head is sitting at track fifty-three. Serve them in arrival order
+and the arm travels five hundred seventy-nine tracks. Serve the nearest one first
+and it travels two hundred eight. Same work, less than half the movement.
+
+2
+00:00:18,215 --> 00:00:33,188
+Before comparing policies, agree on the metric. Total head movement is the sum of
+the distances of every seek: the absolute difference between the track you are on
+and the track you go to next. It is the standard proxy for time, because seek time
+grows with distance.
+
+3
+00:00:33,588 --> 00:00:58,362
+First come, first served. No reordering: the queue is the service order. Fifty-three
+to ninety-eight, forty-five. Ninety-eight to one eighty-three, eighty-five. Then all
+the way back to thirty-seven: one hundred forty-six. Thirty-seven to one twenty-two:
+eighty-five. Down to fourteen: one hundred eight. And up to one twenty-four: one
+hundred ten. Total: five hundred seventy-nine tracks.
+
+4
+00:00:58,762 --> 00:01:32,687
+Shortest seek time first always picks the closest request. From fifty-three,
+thirty-seven is nearest: sixteen. From thirty-seven, fourteen is closer than
+ninety-eight: twenty-three. Now ninety-eight: eighty-four. Then one twenty-two,
+twenty-four; one twenty-four, two; finally one eighty-three, fifty-nine. Total: two
+hundred eight. But look at what happened to one eighty-three: it waited until every
+nearer request was gone. With a steady stream of close requests, far tracks can
+starve. SSTF minimises movement, not fairness.
+
+5
+00:01:33,287 --> 00:01:54,500
+SCAN fixes that by behaving like an elevator. It picks a direction and serves
+everything on the way. Going up: forty-five, twenty-four, two, fifty-nine, then out
+to the edge at one ninety-nine: sixteen. Then it reverses and sweeps down: one
+hundred sixty-two to thirty-seven, twenty-three to fourteen. Total: three hundred
+thirty-one.
+
+6
+00:01:54,900 --> 00:02:15,457
+That run to one ninety-nine was wasted: nothing was waiting out there. LOOK is the
+same sweep, but it turns around at the last request. Up: forty-five, twenty-four,
+two, fifty-nine. Down: one hundred forty-six, twenty-three. Total: two hundred
+ninety-nine. Same service order as SCAN, thirty-two tracks cheaper.
+
+7
+00:02:15,857 --> 00:02:33,463
+C-SCAN never reverses. It serves everything in one direction, then jumps back to the
+start and sweeps again. Up to one ninety-nine: one hundred forty-six tracks. The
+jump back to zero counts as one hundred ninety-nine. Then fourteen and thirty-seven.
+Total: three hundred eighty-two.
+
+8
+00:02:33,863 --> 00:02:52,010
+C-LOOK makes the same circular promise but returns only to the lowest pending
+request. One eighty-three back to fourteen is one hundred sixty-nine, not one
+ninety-nine. Then up to thirty-seven: twenty-three. Total: three hundred twenty-two.
+More movement than LOOK, but every request waits about the same.
+
+9
+00:02:52,410 --> 00:03:14,869
+Put all six on one chart. FCFS five seventy-nine. SSTF two oh eight. SCAN three
+thirty-one. LOOK two ninety-nine. C-SCAN three eighty-two. C-LOOK three twenty-two.
+SSTF wins on movement, but it can starve. The circular policies pay a jump to
+equalise waiting. Before the next slide, decide for yourself: which one would you
+ship?
+
+10
+00:03:18,769 --> 00:03:35,008
+FCFS is fair but slow. SSTF is fast but unfair. SCAN and LOOK bound the wait. C-SCAN
+and C-LOOK make it predictable. Real systems, like the Linux elevator, merge
+adjacent requests and then use deadlines or budgets to get throughput without
+starvation.
+
+11
+00:03:35,408 --> 00:03:45,182
+To recap: the queue is fixed, the order is your design decision. Total movement,
+worst-case wait, and starvation are the three numbers to quote in an exam answer.
