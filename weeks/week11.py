@@ -339,14 +339,17 @@ def demo_access(key="w11_access"):
     b.metric(L(f"Rastgele · {n} blok", f"Random · {n} blocks"), f"{rnd:.1f} ms",
              L(f"{rnd / seq:.1f}× yavaş", f"{rnd / seq:.1f}× slower"), delta_color="inverse")
 
-    with st.expander("🧮 " + L("Sayılar nereden geliyor? Adım adım", "Where do the numbers come from?"),
-                     expanded=True):
+    with st.expander("🧮 " + L("Sayılar nereden geliyor? Adım adım",
+                               "Where do the numbers come from? Step by step"), expanded=True):
+        g = lambda v: f"{v:,.0f}".replace(",", " ")      # 15000 → 15 000
         st.markdown(
             f"<div style='background:#EEF3FF;border:1px solid #C9D8FF;border-radius:10px;"
-            f"padding:6px 10px;font-size:.88rem;color:#1E3A8A;margin-bottom:6px'>"
-            f"{L('Bu tablo şu ayarlarla hesaplandı', 'This table was computed with')}: "
-            f"<b>{rpm:,} RPM · {seek:.1f} ms seek · {spt:,} sector/track · {blk} KB · {n} blok</b>"
-            f"</div>".replace(",", " "), unsafe_allow_html=True)
+            f"padding:6px 10px;font-size:.88rem;color:#1E3A8A;margin-bottom:6px'><b>"
+            + L(f"Bu tablo şu ayarlarla hesaplandı: {g(rpm)} RPM · {seek:.1f} ms seek · "
+                f"{g(spt)} sector/track · {blk} KB blok · {n} blok",
+                f"This table was computed with: {g(rpm)} RPM · {seek:.1f} ms seek · "
+                f"{g(spt)} sectors/track · {blk} KB blocks · {n} blocks")
+            + "</b></div>", unsafe_allow_html=True)
         st.markdown(L(
             "**60 000 nereden geliyor?** Bir dakika 60 saniyedir; milisaniye cinsinden "
             "60 × 1 000 = **60 000 ms**. Disk dakikada `RPM` tur attığı için bir turun süresi "
@@ -355,44 +358,59 @@ def demo_access(key="w11_access"):
             "60 × 1 000 = **60 000 ms**. The disk makes `RPM` turns per minute, so one turn "
             "takes `60 000 ÷ RPM` milliseconds."))
         rows = [
-            (L("1 dakika", "One minute"), "60 s × 1 000",
-             "60 000 ms", "60 s × 1 000 = 60 000 ms"),
-            (L("Bir tur", "One revolution"), f"60 000 ÷ {rpm:,}".replace(",", " "),
-             f"{rev:.2f} ms", f"60 000 ÷ {rpm:,} = {rev:.2f} ms".replace(",", " ")),
-            (L("Ortalama rotasyon", "Average rotation"), f"{rev:.2f} ÷ 2",
-             f"{rot:.2f} ms", L("sektör rastgele geldiği için ortalama yarım tur",
-                                "a random sector arrives after half a turn on average")),
-            (L("Bir sektör", "One sector"),
-             f"{rev * 1000:.0f} µs ÷ {spt:,}".replace(",", " "),
-             f"{sector_us:.2f} µs",
-             f"{rev * 1000:.0f} ÷ {spt:,} = {sector_us:.2f} µs".replace(",", " ")),
-            (L(f"Transfer ({blk} KB)", f"Transfer ({blk} KB)"),
-             f"{int(sectors)} × {sector_us:.2f} µs",
-             f"{transfer * 1000:.1f} µs", f"{int(sectors)} × {sector_us:.2f} = {transfer * 1000:.1f} µs"),
-            (L("Toplam", "Total"), f"{seek:.2f} + {rot:.2f} + {transfer:.2f}",
-             f"{total:.2f} ms", L("üç maliyetin toplamı",
-                                  "sum of the three costs")),
+            (L("1 dakika", "One minute"), "60 s × 1 000", "60 000 ms",
+             L("RPM dakikadaki tur sayısıdır; diğer süreler ms olduğu için dakikayı ms'ye çeviririz.",
+               "RPM counts turns per minute; the other times are in ms, so the minute is written in ms.")),
+            (L("Bir tur", "One revolution"), f"60 000 ÷ {g(rpm)}", f"{rev:.2f} ms",
+             L("Bir dakika, o dakikadaki tur sayısına bölünür: disk ne kadar hızlıysa tur o kadar kısa.",
+               "The minute is shared by the turns made in it: the faster the disk, the shorter one turn.")),
+            (L("Ortalama rotasyon", "Average rotation"), f"{rev:.2f} ÷ 2", f"{rot:.2f} ms",
+             L("Aranan sektör bazen hemen gelir, bazen neredeyse tam tur sonra; ortalama yarım tur beklenir.",
+               "The wanted sector may arrive at once or almost a full turn later; on average half a turn.")),
+            (L("Bir sektör", "One sector"), f"{g(rev * 1000)} µs ÷ {g(spt)}", f"{sector_us:.2f} µs",
+             L((f"Bir turda track'teki {g(spt)} sektörün hepsi kafanın altından geçer; tur süresi µs'ye "
+                  f"çevrilip ({rev:.2f} ms = {g(rev * 1000)} µs) sektör sayısına bölünür."),
+               (f"In one turn all {g(spt)} sectors of the track pass under the head; the turn in µs "
+                  f"({rev:.2f} ms = {g(rev * 1000)} µs) is divided by the sector count."))),
+            (L(f"Transfer ({blk} KB)", f"Transfer ({blk} KB)"), f"{sectors} × {sector_us:.2f} µs",
+             f"{transfer * 1000:.1f} µs",
+             L((f"{blk} KB = {g(blk * 1024)} bayt ÷ 512 bayt = {sectors} sektör; kafa bunları art arda "
+                  f"okur. ms olarak {transfer:.3f} ms."),
+               (f"{blk} KB = {g(blk * 1024)} bytes ÷ 512 bytes = {sectors} sectors, read back to back. "
+                  f"In ms: {transfer:.3f} ms."))),
+            (L("Toplam (bir blok)", "Total (one block)"), f"{seek:.2f} + {rot:.2f} + {transfer:.2f}",
+             f"{total:.2f} ms",
+             L(f"Önce kafa track'e gider (seek), sonra sektörü bekler (rotasyon), sonra okur (transfer). "
+               f"Transfer burada ms'ye çevrildi: {transfer * 1000:.1f} µs ≈ {transfer:.2f} ms.",
+               f"The head moves to the track (seek), waits for the sector (rotation), then reads "
+               f"(transfer). Transfer is converted to ms here: {transfer * 1000:.1f} µs ≈ {transfer:.2f} ms.")),
             (L(f"Sıralı {n} blok", f"Sequential {n} blocks"),
-             f"{total:.2f} + ({n}−1) × {transfer:.3f}",
-             f"{seq:.1f} ms", L("ilk blokta seek+rotasyon, sonra sadece transfer",
-                                "one seek+rotation, then transfers only")),
-            (L(f"Rastgele {n} blok", f"Random {n} blocks"),
-             f"{n} × {total:.2f}", f"{rnd:.1f} ms",
-             L("her blok kendi seek ve rotasyonunu öder",
-               "every block pays its own seek and rotation")),
+             f"{total:.2f} + ({n}−1) × {transfer:.3f}", f"{seq:.1f} ms",
+             L(f"İlk blok tam bedeli öder ({total:.2f} ms). Kalan {n - 1} blok hemen arkasından gelir: "
+               f"kafa zaten yerinde, yalnızca transfer ({transfer:.3f} ms) eklenir.",
+               f"The first block pays the full cost ({total:.2f} ms). The other {n - 1} follow right "
+               f"behind it: the head is already there, so only the transfer ({transfer:.3f} ms) is added.")
+             if n > 1 else L("Tek blok: sıralı ve rastgele aynıdır, ikisi de bir tam okuma.",
+                             "One block: sequential and random are the same, one full read.")),
+            (L(f"Rastgele {n} blok", f"Random {n} blocks"), f"{n} × {total:.2f}", f"{rnd:.1f} ms",
+             L(f"Bloklar diskin farklı yerlerinde: her biri yeniden seek ve rotasyon bekler, yani "
+               f"her blok tam {total:.2f} ms öder. Sıralıdan {rnd / seq:.1f}× yavaş.",
+               f"The blocks are scattered: each one pays seek and rotation again, i.e. the full "
+               f"{total:.2f} ms. {rnd / seq:.1f}× slower than sequential.")),
         ]
         # which settings move each row, and the video-1 value of the same row
         r = access_times(**ACCESS_REF)
+        ref_n = ACCESS_REF["n"]
         refs = ["60 000 ms", f"{r['rev']:.2f} ms", f"{r['rot']:.2f} ms", f"{r['sector_us']:.2f} µs",
                 f"{r['transfer'] * 1000:.1f} µs", f"{r['total']:.2f} ms", f"{r['seq']:.1f} ms",
                 f"{r['rnd']:.1f} ms"]
-        blocks_word = L("blok sayısı", "blocks")
+        ref_labels = ["video"] * 6 + [L(f"video ({ref_n} blok)", f"video ({ref_n} blocks)")] * 2
+        above = L("yukarıdakiler + blok sayısı", "all above + number of blocks")
         deps = [L("sabit — hiçbir ayara bağlı değil", "constant — no setting"), "RPM", "RPM",
-                "RPM · sector/track", L("RPM · sector/track · blok boyutu",
-                                         "RPM · sectors/track · block size"),
+                L("RPM · sector/track", "RPM · sectors/track"),
+                L("RPM · sector/track · blok boyutu", "RPM · sectors/track · block size"),
                 L("seek · RPM · sector/track · blok boyutu", "seek · RPM · sectors/track · block size"),
-                L(f"yukarıdakiler + {blocks_word}", f"all above + {blocks_word}"),
-                L(f"yukarıdakiler + {blocks_word}", f"all above + {blocks_word}")]
+                above, above]
         st.markdown(L(
             "Her satır yalnızca **bağlı olduğu** ayarlarla değişir: örneğin sector/track değişince "
             "bir turun süresi (RPM'e bağlı) aynı kalır, ama sektör, transfer ve toplam değişir. "
@@ -404,10 +422,10 @@ def demo_access(key="w11_access"):
             "Amber</span> results differ from the video-1 reference drive."),
             unsafe_allow_html=True)
         html = []
-        for (k, formula, val, why), ref, dep in zip(rows, refs, deps):
+        for (k, formula, val, why), ref, ref_label, dep in zip(rows, refs, ref_labels, deps):
             diff = val != ref
             shown = (f"{val}<div style='font-size:.72rem;color:{MUTED};font-weight:400'>"
-                     f"video: {ref}</div>") if diff else val
+                     f"{ref_label}: {ref}</div>") if diff else val
             html.append(
                 f"<tr style='border-top:1px solid #E2E8F0'>"
                 f"<td style='padding:5px 8px;font-size:.86rem;vertical-align:top'>{k}</td>"
@@ -425,12 +443,14 @@ def demo_access(key="w11_access"):
                     unsafe_allow_html=True)
         raw = seek + rot + transfer
         st.caption(L(
-            f"Not: toplam, gösterilen (2 ondalığa yuvarlanmış) bileşenlerin toplamıdır: "
-            f"{seek:.2f} + {rot:.2f} + {transfer:.2f} = {total:.2f} ms. "
-            f"Ham değerlerle {raw:.3f} ms çıkar.",
-            f"Note: the total is the sum of the displayed (2-decimal) components: "
-            f"{seek:.2f} + {rot:.2f} + {transfer:.2f} = {total:.2f} ms. "
-            f"Raw values give {raw:.3f} ms."))
+            f"Birimler: seek, rotasyon ve toplam ms; sektör ve transfer çok küçük olduğu için µs "
+            f"(1 ms = 1 000 µs). Toplam, slayttaki gibi 2 ondalığa yuvarlanmış bileşenlerin "
+            f"toplamıdır: {seek:.2f} + {rot:.2f} + {transfer:.2f} = {total:.2f} ms "
+            f"(yuvarlamadan {raw:.3f} ms).",
+            f"Units: seek, rotation and the total are in ms; sector and transfer are tiny, so they "
+            f"are in µs (1 ms = 1 000 µs). As on the slide, the total adds the components rounded "
+            f"to 2 decimals: {seek:.2f} + {rot:.2f} + {transfer:.2f} = {total:.2f} ms "
+            f"({raw:.3f} ms unrounded)."))
         st.caption(L(
             "Varsayımlar: sıralı okumada bloklar aynı track üzerinde art arda durur (track/cylinder "
             "geçişi yok); rastgele okumada her blok ortalama bir seek ve yarım tur bekler. "
@@ -438,6 +458,17 @@ def demo_access(key="w11_access"):
             "Assumptions: in the sequential case the blocks sit back-to-back on one track (no "
             "track or cylinder switch); in the random case every block pays an average seek and "
             "half a turn. 1 KB = 1 024 bytes, sector = 512 bytes."))
+        if n * sectors > spt:
+            tracks = -(-n * sectors // spt)
+            st.warning((L(
+                f"Dikkat: {n} blok × {sectors} sektör = {g(n * sectors)} sektör, bir track'teki "
+                f"{g(spt)} sektöre sığmaz; gerçekte bloklar {tracks} track'e yayılır ve her track "
+                f"geçişi küçük bir ek gecikme getirir. Sıralı sonuç bu geçişleri saymaz, yani "
+                f"gerçekte biraz daha uzundur.",
+                f"Note: {n} blocks × {sectors} sectors = {g(n * sectors)} sectors do not fit in the "
+                f"{g(spt)} sectors of one track; in reality they span {tracks} tracks and each track "
+                f"switch adds a small delay. The sequential result ignores these switches, so the "
+                f"real time is a little longer.")))
         if (rpm, round(seek, 1), spt, blk, n) == tuple(ACCESS_REF.values()):
             st.caption(L("Video 1 ve slayt 1–2 ile aynı referans: 7 200 RPM, 9 ms seek, "
                          "1 000 sector/track, 4 KB blok, 16 blok → 13.24 ms, 14.2 ms ve 211.8 ms.",

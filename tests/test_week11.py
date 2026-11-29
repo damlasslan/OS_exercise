@@ -189,7 +189,26 @@ def test_access_table_follows_the_parameters():
         assert expected in after, expected
     assert "60 000 ÷ 15 000" in after
     assert "Different from video 1" in after
-    assert "video: 211.8 ms" in after                    # the reference is shown next to the new value
+    assert "video (16 blocks): 211.8 ms" in after        # the reference is shown next to the new value
+    assert "video: 13.24 ms" in after
+    assert "do not fit" not in after                       # 4 × 32 sectors fit on one track
+
+
+def test_access_explanations_and_track_warning():
+    at = app("English")
+    assert "1 000 sectors/track · 4 KB blocks · 16 blocks" in text(at)   # header fully English
+    assert " blok" not in text(at)
+    at.slider(key="tab1_n").set_value(64)
+    at.selectbox(key="tab1_blk").set_value(16)
+    at.run()
+    out = text(at)
+    assert "64 blocks × 32 sectors = 2 048 sectors do not fit" in out
+    assert "span 3 tracks" in out
+    assert "16 KB = 16 384 bytes ÷ 512 bytes = 32 sectors" in out
+    assert "Units:" in out and "1 ms = 1 000 µs" in out
+    at.slider(key="tab1_n").set_value(1)
+    at.run()
+    assert "One block: sequential and random are the same" in text(at)
 
 
 @pytest.mark.parametrize("kind,key,value,moved,kept", [
@@ -204,7 +223,7 @@ def test_each_row_changes_exactly_with_its_parameters(kind, key, value, moved, k
     getattr(at, kind)(key=key).set_value(value)
     at.run()
     table = next(m.value for m in at.markdown if "One revolution" in str(m.value) and "<table" in str(m.value))
-    rows = {re.sub("<[^>]+>", "", a).strip(): ("video:" in c)
+    rows = {re.sub("<[^>]+>", "", a).strip(): ("video" in c)
             for a, c in re.findall(r"<tr[^>]*><td[^>]*>(.*?)</td><td[^>]*>.*?</td><td[^>]*>(.*?)</td>", table)}
     for label in moved:
         assert any(k.startswith(label) and v for k, v in rows.items()), (label, rows)
