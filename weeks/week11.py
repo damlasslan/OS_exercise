@@ -1972,6 +1972,156 @@ def _tbl_ssd_mech():
     return _tbl(["Problem · Problem", "Mekanizma · Mechanism"], rows, widths=("62%", "38%"))
 
 
+def _tbl_wide(head, rows):
+    """Seven-column comparison table; scrolls sideways on narrow screens."""
+    def c(pair):
+        tr, en = pair
+        if en_only():
+            return en
+        return f"{tr}<br><span style='color:#94A3B8;font-style:italic;font-size:.94em'>{en}</span>"
+
+    th = "".join(
+        f"<th style='text-align:left;padding:5px 7px;font-size:.72rem;color:{MUTED};"
+        f"border-bottom:1px solid #CBD5E1;white-space:nowrap'>{h}</th>" for h in head)
+    body = "".join(
+        "<tr>" + "".join(
+            f"<td style='padding:5px 7px;font-size:.8rem;vertical-align:top;"
+            f"border-bottom:1px solid #E2E8F0'>{c(cell)}</td>" for cell in row) + "</tr>"
+        for row in rows)
+    return ("<div style='overflow-x:auto;margin:6px 0 8px 0'>"
+            "<table style='width:100%;min-width:980px;border-collapse:collapse'>"
+            f"<thead><tr>{th}</tr></thead><tbody>{body}</tbody></table></div>")
+
+
+def _tbl_sched_compare():
+    Y, N, D = ("Evet", "Yes"), ("Hayır", "No"), ("—", "—")
+    rows = [
+        [("Açılım", "Full name"), ("First Come First Served", "First Come First Served"),
+         ("Shortest Seek Time First", "Shortest Seek Time First"),
+         ("Asansör taraması", "Elevator sweep"), ("Dairesel SCAN", "Circular SCAN"),
+         ("Son istekte dönen tarama", "Sweep that turns at the last request"),
+         ("Dairesel LOOK", "Circular LOOK")],
+        [("Seçim kriteri", "Selection rule"), ("Geliş sırası", "Arrival order"),
+         ("En yakın istek", "Nearest request"), ("Hareket yönü", "Direction of travel"),
+         ("Tek yönlü servis", "One-way service"), ("Hareket yönü", "Direction of travel"),
+         ("Tek yönlü servis", "One-way service")],
+        [("Başlangıç yönü önemli mi?", "Does the initial direction matter?"),
+         N, N, Y, Y, Y, Y],
+        [("Diskin fiziksel ucuna gider mi?", "Travels to the physical end?"),
+         ("Zorunlu değil", "Not required"), ("Zorunlu değil", "Not required"),
+         Y, Y, N, N],
+        [("Son istekte döner mi?", "Turns at the last request?"), D, D, N, N, Y, N],
+        [("Başa sarma var mı?", "Wrap-around?"), N, N, N, Y, N, Y],
+        [("İki yönde de servis verir mi?", "Serves both directions?"), Y, Y, Y, N, Y, N],
+        [("Starvation riski", "Starvation risk"), ("Yok*", "None*"), ("Var", "Yes"),
+         ("Düşük", "Low"), ("Düşük", "Low"), ("Düşük", "Low"), ("Düşük", "Low")],
+        [("Temel amaç", "Main goal"), ("Adalet", "Fairness"),
+         ("Kafa hareketini azaltmak", "Minimise head travel"),
+         ("Dengeli servis", "Balanced service"),
+         ("Daha dengeli bekleme", "More even waiting"),
+         ("Gereksiz uç hareketini azaltmak", "Avoid pointless end travel"),
+         ("Dengeli bekleme + az uç hareketi", "Even waiting + less end travel")],
+    ]
+    head = ["", "FCFS", "SSTF", "SCAN", "C-SCAN", "LOOK", "C-LOOK"]
+    return (_tbl_wide(head, rows) +
+            f"<div style='font-size:.78rem;color:{MUTED};margin:0 0 10px 0'>"
+            f"{L('* Normal işleyen bir FIFO kuyruğu varsayımıyla.', '* Assuming a well-behaved FIFO queue.')}"
+            f"</div>")
+
+
+def _tbl_sched_proscons():
+    rows = [
+        [("FCFS", "FCFS"), ("Basit ve geliş sırasına göre adil", "Simple and fair to arrival order"),
+         ("Gereksiz kafa hareketleri", "Pointless head travel")],
+        [("SSTF", "SSTF"), ("Genellikle düşük kafa hareketi", "Usually little head travel"),
+         ("Starvation riski", "Risk of starvation")],
+        [("SCAN", "SCAN"), ("Dengeli servis", "Balanced service"),
+         ("Gereksiz yere disk ucuna gidebilir", "May travel to the disk end for nothing")],
+        [("C-SCAN", "C-SCAN"), ("Daha homojen bekleme süreleri", "More even waiting times"),
+         ("Başa sarma maliyeti", "Cost of the wrap")],
+        [("LOOK", "LOOK"), ("Gereksiz uç hareketlerini önler", "Avoids pointless end travel"),
+         ("Bekleme süreleri konuma göre değişir", "Waiting depends on position")],
+        [("C-LOOK", "C-LOOK"),
+         ("Tek yönlü servis + gereksiz uç hareketi yok", "One-way service without end travel"),
+         ("Başa sarma maliyeti", "Cost of the wrap")],
+    ]
+    return _tbl([L("Algoritma", "Algorithm"), L("Avantajı", "Advantage"),
+                 L("Dezavantajı", "Disadvantage")], rows,
+                widths=("14%", "45%", "41%"))
+
+
+def _sched_hooks():
+    hooks = [
+        ("FCFS", "Kim önce geldiyse onu seç.", "Serve whoever arrived first."),
+        ("SSTF", "Bana en yakın olanı seç.", "Pick the nearest one."),
+        ("SCAN", "Diskin ucuna kadar git ve dön.", "Go to the edge, then reverse."),
+        ("C-SCAN", "Uca git, başa sar, aynı yönde devam et.", "Go to the edge, wrap, keep going."),
+        ("LOOK", "Son isteğe kadar git ve dön.", "Go to the last request, then reverse."),
+        ("C-LOOK", "Son isteğe git, ilk bekleyene sar.", "Go to the last request, wrap to the first waiting one."),
+    ]
+    def _line(tr, en):
+        if en_only():
+            return en
+        return (f"{tr}<br><span style='color:#94A3B8;font-style:italic'>{en}</span>")
+
+    cards = "".join(
+        f"<div style='border:1px solid #CBD5E1;border-radius:10px;padding:8px 10px;"
+        f"background:#F8FAFC'><div style='font-weight:800;color:{ACCENT};font-size:.84rem'>{k}</div>"
+        f"<div style='font-size:.85rem;color:#334155'>{_line(tr, en)}</div></div>"
+        for k, tr, en in hooks)
+    return ("<div style='display:grid;grid-template-columns:repeat(3,1fr);gap:8px;"
+            f"margin:6px 0 10px 0'>{cards}</div>")
+
+def _tbl_components():
+    rows = [
+        [("Uygulama", "Application"),
+         ("Dosya işlemi ister, erişim desenini seçer", "Requests file I/O; selects the access pattern")],
+        [("Dosya sistemi", "File system"),
+         ("Offseti mantıksal bloğa eşler; metadata ve boş alanı yönetir",
+          "Maps offsets to logical blocks; tracks metadata and free space")],
+        [("OS blok katmanı", "OS block layer"),
+         ("İstekleri kuyruklar, birleştirir ve sıralayabilir",
+          "Queues, merges and may schedule block requests")],
+        [("Sürücü", "Driver"),
+         ("Aygıt komutlarını, DMA'yı ve tamamlanmayı yönetir",
+          "Configures device registers, DMA and completion handling")],
+        [("Denetleyici", "Controller"),
+         ("Komutları uygular, veriyi taşır", "Executes device commands, transfers data")],
+        [("Aygıt yazılımı", "Firmware"),
+         ("SSD'de FTL, iç kuyruklar, GC ve wear levelling",
+          "On an SSD: FTL, internal queues, GC and wear levelling")],
+        [("Donanım", "Hardware"),
+         ("Fiziksel manyetik veya flash saklama; olay sinyalleri",
+          "Physical magnetic or flash storage; signals events")],
+        [("RAID katmanı", "RAID layer"),
+         ("Şerit/ayna/pariteyi yazılımda veya denetleyicide eşler",
+          "Maps stripes, mirrors and parity in software or in the controller")],
+        [("Spooler", "Spooler"),
+         ("İşleri kuyruğa alır; politika önceliğe göre sıralayabilir",
+          "Queues jobs; the policy may reorder them by priority")],
+    ]
+    return _tbl([L("Bileşen", "Component"), L("Sorumluluğu", "Responsibility")], rows,
+                widths=("24%", "76%"))
+
+
+def _tbl_mechanisms():
+    rows = [
+        [("Polling", "Polling"), ("Durum kontrolü", "Check status"), ("CPU + sürücü", "CPU + driver")],
+        [("Interrupt", "Interrupt"), ("Olay bildirimi", "Notify an event"), ("Aygıt + OS", "Device + OS")],
+        [("DMA", "DMA"), ("Toplu aktarım", "Bulk transfer"), ("Denetleyici + sürücü", "Controller + driver")],
+        [("Buffer", "Buffer"), ("Veriyi geçici beklet", "Stage data"), ("OS / uygulama", "OS / app")],
+        [("Cache", "Cache"), ("Tekrar erişimi hızlandır", "Reuse data"), ("OS / uygulama", "OS / app")],
+        [("Spool", "Spool"), ("İş kuyruğu", "Queue jobs"), ("Spooler", "Spooler")],
+        [("FTL", "FTL"), ("Adres eşleme", "Map addresses"), ("SSD yazılımı", "SSD firmware")],
+        [("GC", "GC"), ("Blok geri kazanma", "Reclaim blocks"), ("SSD yazılımı", "SSD firmware")],
+        [("TRIM", "TRIM"), ("Boş aralıkları bildirme", "Report unused ranges"), ("OS → SSD", "OS → SSD")],
+        [("Wear leveling", "Wear levelling"), ("Aşınmayı yayma", "Spread the wear"),
+         ("SSD yazılımı", "SSD firmware")],
+    ]
+    return _tbl([L("Mekanizma", "Mechanism"), L("Amacı", "Purpose"), L("Sorumlusu", "Owner")],
+                rows, widths=("22%", "48%", "30%"))
+
+
 SLIDES = [
     slide("WEEK 11 · DEPOLAMA / STORAGE",
           "Aynı dosya, aynı disk, iki farklı süre",
@@ -2046,6 +2196,21 @@ SLIDES = [
           "<p>SCAN is an elevator: it sweeps to the edge even when nothing waits there. LOOK turns "
           "at the last request. C-SCAN always sweeps one way, paying a jump to equalise waiting.</p>",
           demo="sched", video="v2", yt="vrushali"),
+    slide("ZAMANLAMA · KARŞILAŞTIRMA / COMPARISON",
+          "Altı politika: tek bakışta farklar",
+          "Six policies: the differences at a glance",
+          "<p>Kural, uç davranışı, sarma ve starvation tek tabloda. Altında avantaj/dezavantaj ve "
+          "akılda kalacak tek cümleler var.</p>",
+          "<p>Rule, end behaviour, wrap-around and starvation in one table, followed by the "
+          "pros/cons and a one-line memory hook for each policy.</p>",
+          terms=["SCAN", "C-SCAN", "Starvation"],
+          tables=[_tbl_sched_compare, _tbl_sched_proscons, _sched_hooks],
+          qa=[("SCAN ile LOOK arasındaki tek fark nedir?",
+               "SCAN disk ucuna kadar gider, LOOK son istekte döner; servis sırası aynı olabilir, "
+               "toplam hareket farklıdır.",
+               "What is the only difference between SCAN and LOOK?",
+               "SCAN travels to the disk end, LOOK turns at the last request; the service order can "
+               "be identical, the total movement is not.")]),
     slide("FLASH / SSD",
           "Yazma, yazma değildir",
           "A write is not a write",
@@ -2221,6 +2386,21 @@ SLIDES = [
                "Spooling. Buffering ve caching farklı işler yapar.",
                "A printer is busy and three jobs queue up. Which mechanism?",
                "Spooling; buffering and caching do different jobs.")]),
+    slide("KATMANLAR · KİM NE YAPIYOR? / WHO DOES WHAT",
+          "Aynı yazmada hangi katman neyi yapar?",
+          "Which layer does what in the same write?",
+          "<p>Bir yazma isteği uygulamadan fiziksel hücreye inerken sorumluluk el değiştirir: her "
+          "katmanın tek bir işi ve tek bir sahibi vardır. Alttaki ikinci tablo, adı geçen "
+          "mekanizmaların kime ait olduğunu gösterir — sınavda 'kim yapar?' sorusunun cevabı budur.</p>",
+          "<p>A write request hands responsibility down from the application to the physical cell: "
+          "each layer owns one job. The second table shows who owns each mechanism — the answer to "
+          "'who does it?' in an exam.</p>",
+          tables=[_tbl_components, _tbl_mechanisms],
+          qa=[("FTL ve GC kimin sorumluluğunda?",
+               "SSD'nin kendi yazılımında (firmware). OS bunları görmez; yalnızca TRIM ile boş "
+               "alanı bildirir.",
+               "Who owns the FTL and GC?",
+               "The SSD's own firmware. The OS never sees them; it only reports freed space via TRIM.")]),
     slide("TEKRAR / RECAP",
           "Akılda kalacak dört soru",
           "Four questions to leave with",
