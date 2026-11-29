@@ -2156,17 +2156,28 @@ def _tbl_raid_tech():
                  L("RAID uygulanabilir mi?", "Can RAID be applied?")], rows, widths=("34%", "66%"))
 
 
-def _tbl_raid_hwsw():
+def _tbl_raid_modes():
     rows = [
-        [("Donanım RAID", "Hardware RAID"),
-         ("Özel denetleyici + firmware", "Dedicated controller + firmware"),
-         ("MegaRAID, PERC", "MegaRAID, PERC")],
-        [("Yazılım RAID", "Software RAID"),
-         ("İşletim sistemi + CPU", "Operating system + CPU"),
-         ("Linux mdadm, Windows Storage Spaces", "Linux mdadm, Windows Storage Spaces")],
+        [("Ek kart gerekli mi?", "Extra card required?"),
+         ("Hayır", "No"), ("Genellikle evet", "Usually yes"), ("Hayır", "No")],
+        [("Kim yönetir?", "Managed by?"),
+         ("İşletim sistemi", "Operating system"),
+         ("RAID denetleyicisi", "RAID controller"),
+         ("Firmware + sürücü", "Firmware + driver")],
+        [("Sistem CPU'sunu kullanır mı?", "Uses the system CPU?"),
+         ("Evet", "Yes"), ("Daha sınırlı", "More limited"), ("Genellikle evet", "Usually yes")],
+        [("Ek donanım maliyeti", "Extra hardware cost"),
+         ("Yok", "None"), ("Var", "Yes"), ("Genellikle yok", "Usually none")],
+        [("Seviye seçilebilir mi?", "Can you choose the level?"),
+         ("Evet", "Yes"), ("Evet", "Yes"), ("Evet", "Yes")],
+        [("Örnek", "Example"),
+         ("Linux mdadm, Storage Spaces", "Linux mdadm, Storage Spaces"),
+         ("MegaRAID, PERC", "MegaRAID, PERC"),
+         ("Anakart BIOS/UEFI RAID", "Motherboard BIOS/UEFI RAID")],
     ]
-    return _tbl([L("Tür", "Type"), L("Kim yönetir", "Managed by"), L("Örnek", "Example")],
-                rows, widths=("24%", "42%", "34%"))
+    return _tbl([L("Özellik", "Property"), L("Yazılımsal", "Software"),
+                 L("Donanımsal", "Hardware"), L("Anakart üzerinde", "Onboard")],
+                rows, widths=("28%", "24%", "24%", "24%"))
 
 
 def _tbl_raid_who():
@@ -2495,17 +2506,29 @@ SLIDES = [
           "<p>RAID, verinin disk içinde fiziksel olarak nasıl yazıldığını değil, <b>birden fazla "
           "aygıta nasıl dağıtılacağını</b> yönetir. Bu yüzden SSD'nin FTL, GC ve wear levelling "
           "işlerinin yerine geçmez: üç SSD'lik bir RAID'de her SSD kendi firmware'ini çalıştırmaya "
-          "devam eder.</p>",
+          "devam eder.</p>"
+          "<p>Kurmak için ayrı kart almak <b>şart değil</b>: yazılımsal (OS + CPU), donanımsal "
+          "(RAID denetleyici kartı) veya anakart üzerindeki firmware ile yapılabilir. Evdeki "
+          "bilgisayara ikinci bir SSD takıp, OS desteğiyle kart almadan RAID 1 kurmak yeterlidir.</p>",
           "<p><b>RAID = Redundant Array of Independent Disks.</b> It is a technology for managing "
           "several storage devices together, implemented in hardware (controller + firmware) or in "
           "software (OS + CPU). It serves three needs — <b>performance</b>, <b>reliability</b>, "
           "<b>capacity</b> — and no level satisfies all three equally.</p>"
           "<p>RAID does not decide how data is physically written inside a drive; it decides "
           "<b>how data is spread across drives</b>. It therefore does not replace the SSD's FTL, "
-          "GC or wear levelling: in a three-SSD RAID each SSD still runs its own firmware.</p>",
+          "GC or wear levelling: in a three-SSD RAID each SSD still runs its own firmware.</p>"
+          "<p>No extra card is <b>required</b>: RAID can be software (OS + CPU), hardware (a RAID "
+          "controller card) or onboard (motherboard firmware). Adding a second SSD to a home PC "
+          "and creating RAID 1 with OS support is enough.</p>",
           terms=["RAID", "Parity", "FTL"],
-          tables=[_raid_layers, _tbl_raid_tech, _tbl_raid_hwsw],
-          qa=[("RAID, SSD'nin GC ve wear levelling işini devralır mı?",
+          tables=[_raid_layers, _tbl_raid_tech, _tbl_raid_modes],
+          qa=[("Evde ikinci bir SSD ile RAID 1 kurmak için kart almak gerekir mi?",
+               "Hayır. Yazılımsal RAID (ör. Linux mdadm) OS ve CPU ile aynı işi yapar; kart yalnızca "
+               "bir uygulama seçeneğidir.",
+               "Do you need a controller card to build RAID 1 with a second SSD at home?",
+               "No. Software RAID (e.g. Linux mdadm) does the same job with the OS and CPU; a card "
+               "is only one way to implement it."),
+              ("RAID, SSD'nin GC ve wear levelling işini devralır mı?",
                "Hayır. RAID dağıtım katmanıdır; FTL/GC/wear levelling her SSD'nin kendi "
                "firmware'inde kalır.",
                "Does RAID take over the SSD's GC and wear levelling?",
