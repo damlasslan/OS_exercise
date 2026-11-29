@@ -2122,6 +2122,79 @@ def _tbl_mechanisms():
                 rows, widths=("22%", "48%", "30%"))
 
 
+def _raid_layers():
+    box = ("display:inline-block;padding:6px 12px;border-radius:8px;border:1px solid #CBD5E1;"
+           "background:white;font-size:.84rem;font-weight:700;color:#334155")
+    arrow = f"<div style='color:{MUTED};font-size:.9rem;margin:2px 0'>↓</div>"
+    disks = "".join(
+        f"<div style='flex:1;border:1px solid #CBD5E1;border-radius:8px;padding:6px 8px;"
+        f"background:#F8FAFC;text-align:center'><div style='font-weight:700;font-size:.82rem'>"
+        f"SSD {i}</div><div style='color:{MUTED};font-size:.76rem'>FTL · GC · wear levelling</div></div>"
+        for i in (1, 2, 3))
+    return (
+        "<div style='border:1px solid #CBD5E1;border-radius:12px;padding:10px 12px;"
+        "background:#F8FAFC;margin:6px 0 10px 0'>"
+        f"<div style='text-align:center'><span style='{box}'>Application</span>{arrow}"
+        f"<span style='{box}'>File system — logical blocks</span>{arrow}"
+        f"<span style='{box};border-color:{ACCENT};color:{ACCENT}'>RAID — which disk, which copy, which parity</span>"
+        f"{arrow}<div style='display:flex;gap:8px'>{disks}</div></div></div>")
+
+
+def _tbl_raid_tech():
+    rows = [
+        [('HDD', 'HDD'), ("Evet", "Yes")],
+        [('SATA SSD', 'SATA SSD'), ("Evet", "Yes")],
+        [('NVMe SSD', 'NVMe SSD'), ("Evet", "Yes")],
+        [("USB flash bellek", "USB flash drive"),
+         ("Teknik olarak evet — uygun yazılım ve sistem desteğiyle",
+          "Technically yes, with suitable software and system support")],
+        [("NAND flash", "NAND flash"),
+         ("Uygun denetleyici mimarisiyle benzer mekanizmalar",
+          "Similar mechanisms with a suitable controller architecture")],
+    ]
+    return _tbl([L("Depolama teknolojisi", "Storage technology"),
+                 L("RAID uygulanabilir mi?", "Can RAID be applied?")], rows, widths=("34%", "66%"))
+
+
+def _tbl_raid_hwsw():
+    rows = [
+        [("Donanım RAID", "Hardware RAID"),
+         ("Özel denetleyici + firmware", "Dedicated controller + firmware"),
+         ("MegaRAID, PERC", "MegaRAID, PERC")],
+        [("Yazılım RAID", "Software RAID"),
+         ("İşletim sistemi + CPU", "Operating system + CPU"),
+         ("Linux mdadm, Windows Storage Spaces", "Linux mdadm, Windows Storage Spaces")],
+    ]
+    return _tbl([L("Tür", "Type"), L("Kim yönetir", "Managed by"), L("Örnek", "Example")],
+                rows, widths=("24%", "42%", "34%"))
+
+
+def _tbl_raid_who():
+    rows = [
+        [("Sistem yöneticisi", "System administrator"),
+         ("Hangi RAID seviyesinin kullanılacağını seçer", "Chooses the RAID level")],
+        [("Dosya sistemi", "File system"),
+         ("Dosyaların mantıksal bloklara yerleşimini yönetir",
+          "Decides which logical blocks a file occupies")],
+        [("RAID", "RAID"),
+         ("Verinin hangi disklere dağıtılacağını, kopyalanacağını ve pariteyi yönetir",
+          "Decides which disks, which copies, which parity")],
+        [("Disk scheduler", "Disk scheduler"),
+         ("Disk erişim isteklerinin sırasını yönetir", "Orders the disk requests")],
+        [("HDD denetleyicisi", "HDD controller"),
+         ("Fiziksel kafa hareketlerini yönetir", "Drives the physical head movement")],
+        [("SSD FTL", "SSD FTL"),
+         ("Mantıksal adresi fiziksel flash adresine eşler",
+          "Maps logical addresses to physical flash pages")],
+        [("Garbage collection", "Garbage collection"),
+         ("SSD'deki ölü sayfaların alanını geri kazanır", "Reclaims dead pages on the SSD")],
+        [("Wear levelling", "Wear levelling"),
+         ("SSD'deki aşınmayı dengeler", "Balances the wear across the SSD")],
+    ]
+    return _tbl([L("Bileşen", "Component"), L("Sorumluluğu", "Responsibility")], rows,
+                widths=("26%", "74%"))
+
+
 SLIDES = [
     slide("WEEK 11 · DEPOLAMA / STORAGE",
           "Aynı dosya, aynı disk, iki farklı süre",
@@ -2314,6 +2387,32 @@ SLIDES = [
                "Bootloader. Dosya sistemleri çekirdek başladıktan sonra bağlanır.",
                "Which runs before the kernel: the bootloader or the file system?",
                "The bootloader; file systems are mounted by the kernel afterwards.")]),
+    slide("RAID · NEDİR / WHAT IT IS",
+          "RAID bir donanım değil, bir yönetim teknolojisidir",
+          "RAID is a technology, not a piece of hardware",
+          "<p><b>RAID = Redundant Array of Independent Disks.</b> Birden fazla depolama aygıtını "
+          "birlikte yönetme teknolojisidir; donanımla (denetleyici + firmware) veya yazılımla "
+          "(OS + CPU) yapılabilir. Üç ihtiyaca hizmet eder: <b>performance</b>, <b>reliability</b>, "
+          "<b>capacity</b> — ama hiçbir seviye üçünü aynı ölçüde karşılamaz.</p>"
+          "<p>RAID, verinin disk içinde fiziksel olarak nasıl yazıldığını değil, <b>birden fazla "
+          "aygıta nasıl dağıtılacağını</b> yönetir. Bu yüzden SSD'nin FTL, GC ve wear levelling "
+          "işlerinin yerine geçmez: üç SSD'lik bir RAID'de her SSD kendi firmware'ini çalıştırmaya "
+          "devam eder.</p>",
+          "<p><b>RAID = Redundant Array of Independent Disks.</b> It is a technology for managing "
+          "several storage devices together, implemented in hardware (controller + firmware) or in "
+          "software (OS + CPU). It serves three needs — <b>performance</b>, <b>reliability</b>, "
+          "<b>capacity</b> — and no level satisfies all three equally.</p>"
+          "<p>RAID does not decide how data is physically written inside a drive; it decides "
+          "<b>how data is spread across drives</b>. It therefore does not replace the SSD's FTL, "
+          "GC or wear levelling: in a three-SSD RAID each SSD still runs its own firmware.</p>",
+          terms=["RAID", "Parity", "FTL"],
+          tables=[_raid_layers, _tbl_raid_tech, _tbl_raid_hwsw],
+          qa=[("RAID, SSD'nin GC ve wear levelling işini devralır mı?",
+               "Hayır. RAID dağıtım katmanıdır; FTL/GC/wear levelling her SSD'nin kendi "
+               "firmware'inde kalır.",
+               "Does RAID take over the SSD's GC and wear levelling?",
+               "No. RAID is the distribution layer; FTL, GC and wear levelling stay in each SSD's "
+               "firmware.")]),
     slide("RAID",
           "Bitler nereye gider, ne ayakta kalır",
           "Where the bits land, what survives",
@@ -2332,6 +2431,28 @@ SLIDES = [
                "Eski veri + eski parite okunur, yeni veri + yeni parite yazılır.",
                "Why does a small write cost 4 I/Os on RAID 5?",
                "Read old data and parity; write new data and parity.")]),
+    slide("RAID · NEDEN / WHY",
+          "SSD hızlıysa neden RAID?",
+          "If an SSD is fast, why RAID?",
+          "<p>Hızlı olmak, arızalanmamak demek değildir. İki adet 1 TB SSD ile: <b>RAID 0</b> "
+          "şeritler — 2 TB kullanılabilir, paralel erişim, ama tek disk arızasında her şey gider. "
+          "<b>RAID 1</b> aynalar — 1 TB kullanılabilir, bir disk arızasına dayanır.</p>"
+          "<p>Üç teknoloji birbirinin alternatifi değil, tamamlayıcısıdır: <b>HDD/SSD</b> veri "
+          "fiziksel olarak nasıl saklanır, <b>dosya sistemi</b> mantıksal olarak nasıl düzenlenir, "
+          "<b>RAID</b> birden fazla disk arasında nasıl dağıtılır.</p>",
+          "<p>Being fast is not the same as being reliable. With two 1 TB SSDs: <b>RAID 0</b> "
+          "stripes — 2 TB usable, parallel access, but one dead disk loses everything. "
+          "<b>RAID 1</b> mirrors — 1 TB usable, survives one disk failure.</p>"
+          "<p>The three technologies complement each other: <b>HDD/SSD</b> is how data is stored "
+          "physically, the <b>file system</b> is how it is organised logically, <b>RAID</b> is how "
+          "it is distributed across drives.</p>",
+          terms=["RAID", "Parity"],
+          tables=[_tbl_raid_who],
+          qa=[("İki 1 TB SSD'yi RAID 0 yaparsak kaç TB kullanırız, arıza toleransı ne olur?",
+               "2 TB kullanılır, arıza toleransı yoktur. RAID 1'de 1 TB kullanılır ve bir disk "
+               "arızasına dayanır.",
+               "Two 1 TB SSDs in RAID 0: capacity and fault tolerance?",
+               "2 TB usable, no tolerance. RAID 1 gives 1 TB and survives one disk failure.")]),
     slide("I/O SİSTEMLERİ / I/O SYSTEMS",
           "Polling, interrupt, DMA",
           "Polling, interrupts, DMA",
