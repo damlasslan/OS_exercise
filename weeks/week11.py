@@ -1843,6 +1843,54 @@ def demo_flash_steps(key="w11_fsteps"):
                     f"{L('çözüm', 'solution')}</th></tr>{html}</table>", unsafe_allow_html=True)
 
 
+def demo_free_space(key="w11_free"):
+    """Why a fuller SSD writes more: GC copies grow as free space shrinks."""
+    u = st.slider(L("Doluluk — canlı veri oranı", "Utilisation — share of live data"),
+                  10, 95, 50, 5, key=f"{key}_u")
+    frac = u / 100.0
+    wa = 1.0 / (1.0 - frac)
+
+    cells = []
+    n = 32
+    live = round(n * frac)
+    dead = round((n - live) * 0.55)
+    for i in range(n):
+        if i < live:
+            bg, label = "#2563EB", ""
+        elif i < live + dead:
+            bg, label = "#E8A0AC", ""
+        else:
+            bg, label = "#FFFFFF", ""
+        cells.append(f"<div style='height:26px;border-radius:5px;background:{bg};"
+                     f"border:1px solid #CBD5E1'></div>")
+    st.markdown("<div style='display:grid;grid-template-columns:repeat(8,1fr);gap:5px;"
+                "max-width:420px'>" + "".join(cells) + "</div>"
+                f"<div style='font-size:.78rem;color:{MUTED};margin-top:4px'>"
+                f"{L('mavi = canlı · kırmızı = ölü (invalid) · beyaz = boş', 'blue = live · red = dead (invalid) · white = free')}"
+                f"</div>", unsafe_allow_html=True)
+
+    m = st.columns(3)
+    m[0].metric(L("Write amplification (WA)", "Write amplification (WA)"), f"{wa:.1f}×")
+    m[1].metric(L("Boş alan", "Free space"), f"{100 - u} %")
+    m[2].metric(L("Bir host sayfası için flash yazması", "Flash writes per host page"),
+                f"{wa:.1f}")
+
+    if u >= 90:
+        st.error(L("Neredeyse dolu: GC neredeyse her yazmada çalışır, gecikme ve aşınma artar. "
+                   "SSD'ler bu yüzden %7 civarı over-provisioning ayırır.",
+                   "Almost full: GC runs on nearly every write, latency and wear climb. That is "
+                   "why SSDs reserve about 7 % of over-provisioning."))
+    elif u >= 70:
+        st.warning(L("Doluluk yüksek: GC sıklaşır, yazma gecikmesi dalgalanır.",
+                     "High utilisation: GC runs often and write latency becomes spiky."))
+    else:
+        st.success(L("Bol boş alan: yeni veri doğrudan boş sayfalara yazılır, GC seyrek çalışır.",
+                     "Plenty of free space: new data goes straight into free pages, GC is rare."))
+    st.caption(L("Basit model: WA ≈ 1 / (1 − u). Gerçek değer blok boyutu, GC politikası ve "
+                 "over-provisioning'e göre değişir.",
+                 "Simple model: WA ≈ 1 / (1 − u). Real values depend on block size, the GC policy "
+                 "and over-provisioning."))
+
 # ------------------------------------------------------------------ slides
 def slide(k, t_tr, t_en, b_tr, b_en, **kw):
     d = dict(kicker=k, title_tr=t_tr, title_en=t_en, body_tr=b_tr, body_en=b_en)
@@ -1857,6 +1905,72 @@ _TOT = " · ".join(f"{p} {v[2]}" for p, v in _T.items())
 _Q = ", ".join(map(str, SCHED_REF["queue"]))
 _X = lba_to_chs(**CHS_REF)
 _IO = {m: io_numbers(m, *IO_REF.values()) for m in IO_MODES}
+
+
+def _cell(tr, en):
+    if en_only():
+        return en
+    return f"{tr}<br><span style='color:#94A3B8;font-style:italic'>EN: {en}</span>"
+
+
+def _tbl(head, rows, widths=("34%", "33%", "33%")):
+    th = "".join(
+        f"<th style='text-align:left;padding:5px 8px;font-size:.74rem;color:{MUTED};"
+        f"width:{w};border-bottom:1px solid #CBD5E1'>{c}</th>" for c, w in zip(head, widths))
+    body = "".join(
+        "<tr>" + "".join(
+            f"<td style='padding:5px 8px;font-size:.84rem;vertical-align:top;"
+            f"border-bottom:1px solid #E2E8F0'>{_cell(tr, en)}</td>" for tr, en in row)
+        + "</tr>"
+        for row in rows)
+    return ("<table style='width:100%;border-collapse:collapse;margin:6px 0 10px 0'>"
+            f"<thead><tr>{th}</tr></thead><tbody>{body}</tbody></table>")
+
+
+def _tbl_hdd_ssd():
+    rows = [
+        (("Fiziksel yapı", "Physical structure"), ("Mekanik", "Mechanical"),
+         ("Elektronik — NAND flash", "Electronic — NAND flash")),
+        (("Seek", "Seek"), ("Var", "Yes"), ("Mekanik seek yok", "No mechanical seek")),
+        (("Rotalasyon", "Rotation"), ("Var", "Yes"), ("Yok", "None")),
+        (("Rastgele erişim", "Random access"), ("Görece yavaş", "Comparatively slow"),
+         ("Hızlı", "Fast")),
+        (("Üzerine yazma", "Overwrite"), ("Aynı konuma yazabilir", "Can write in place"),
+         ("Genellikle yeni sayfaya yazar", "Usually writes a new page")),
+        (("Yazmadan önce silme", "Erase before write"), ("Gerekmez", "Not needed"),
+         ("Gerekir", "Required")),
+        (("Garbage collection", "Garbage collection"), ("NAND tipi GC yok", "No NAND GC"),
+         ("Gerekir", "Required")),
+        (("Write amplification", "Write amplification"), ("Yok", "None"), ("Var", "Yes")),
+        (("Fiziksel aşınma", "Physical wear"), ("Mekanik parçalar", "Mechanical parts"),
+         ("Sınırlı P/E döngüsü", "Limited P/E cycles")),
+        (("Wear leveling", "Wear levelling"), ("Gerekmez", "Not needed"),
+         ("Gerekir", "Required")),
+        (("Enerji", "Energy"), ("Genellikle daha yüksek", "Usually higher"),
+         ("Genellikle daha düşük", "Usually lower")),
+        (("Maliyet / GB", "Cost per GB"), ("Genellikle daha düşük", "Usually lower"),
+         ("Genellikle daha yüksek", "Usually higher")),
+    ]
+    return _tbl(["", "HDD", "SSD"], rows)
+
+
+def _tbl_ssd_mech():
+    rows = [
+        (("Sayfanın üzerine doğrudan yazılamaması", "A page cannot be written in place"),
+         ("Out-of-place write", "Out-of-place write")),
+        (("Fiziksel adresin sürekli değişmesi", "The physical address keeps changing"),
+         ("FTL", "FTL")),
+        (("Ölü sayfaların alan kaplaması", "Dead pages hold space"),
+         ("Garbage collection", "Garbage collection")),
+        (("Gereksiz verinin taşınması", "Pointless copying of freed data"),
+         ("TRIM", "TRIM")),
+        (("Hücrelerin sınırlı yazma/silme ömrü", "Cells have limited erase cycles"),
+         ("Wear levelling", "Wear levelling")),
+        (("Temizlik için boş alan ihtiyacı", "Cleaning needs spare space"),
+         ("Over-provisioning", "Over-provisioning")),
+    ]
+    return _tbl(["Problem · Problem", "Mekanizma · Mechanism"], rows, widths=("62%", "38%"))
+
 
 SLIDES = [
     slide("WEEK 11 · DEPOLAMA / STORAGE",
@@ -1955,6 +2069,43 @@ SLIDES = [
           "<p>GC copies live pages out, then erases the block. At 50 % utilisation each host page "
           "becomes two flash pages: <b>WA = 1/(1−u) = 2</b>. TRIM lets GC skip dead data.</p>",
           demo="flash", video="v3"),
+    slide("FLASH · DOLULUK / FULLNESS",
+          "SSD neden dolunca yavaşlar?",
+          "Why does an SSD slow down as it fills?",
+          "<p>Boş alan fazlaysa yeni veri doğrudan boş sayfalara gider; GC seyrek çalışır. "
+          "Alan azaldıkça GC daha sık devreye girer: her yazma için canlı sayfa kopyalanır, "
+          "gecikme ve aşınma artar. Bu yüzden SSD'ler boş alanı <b>over-provisioning</b> ile "
+          "ayırır ve yoğun yazma olan sistemlerde boş alan bırakmak gerekir.</p>",
+          "<p>With plenty of free space, new data goes straight into free pages and GC is rare. "
+          "As free space shrinks, GC fires more often: each write copies live pages, so latency "
+          "and wear climb. That is why SSDs reserve <b>over-provisioning</b> and why write-heavy "
+          "systems should keep free space.</p>",
+          demo="free", video="v3", tables=[_tbl_ssd_mech],
+          qa=[("Dolu SSD neden yavaşlar?",
+               "Boş sayfa kalmadığında her yazma önce GC'yi tetikler; GC canlı sayfaları kopyalar, "
+               "yani ek yazma ve gecikme üretir.",
+               "Why is a full SSD slower?",
+               "With no free page, every write triggers GC first; GC copies live pages, which "
+               "costs extra writes and latency.")]),
+    slide("HDD ↔ SSD",
+          "Mekanik problem mi, silme/alan/ömür problemi mi?",
+          "A mechanical problem, or an erase/space/endurance problem?",
+          "<p><b>HDD: mechanical movement problem.</b> Veriye ulaşmak için kafa hareket eder ve "
+          "disk döner; maliyet seek + rotasyon + transferdir.</p>"
+          "<p><b>SSD: erase, space management and endurance problems.</b> Hareket yok, ama sayfa "
+          "yerinde güncellenemez; alan GC ile geri kazanılır ve hücreler sınırlı sayıda silinir.</p>"
+          "<p>Yeni ve hızlı olmak her açıdan üstün olmak değildir: burada da bir "
+          "<b>engineering trade-off</b> vardır. Bir teknolojinin çözümü, yönetilmesi gereken yeni "
+          "problemler getirir.</p>",
+          "<p><b>HDD: mechanical movement problem.</b> Reaching data costs a head movement and a "
+          "rotation: seek + rotation + transfer.</p>"
+          "<p><b>SSD: erase, space management and endurance problems.</b> No movement, but a page "
+          "cannot be updated in place; space is reclaimed by GC and cells only take so many erases.</p>"
+          "<p>Newer and faster is not better on every axis: this is an <b>engineering trade-off</b>. "
+          "A technology's solution brings new problems that need new mechanisms.</p>",
+          tables=[_tbl_hdd_ssd],
+          terms=["Seek", "Rotational latency", "FTL", "Garbage collection",
+                 "Write amplification"]),
     slide("FLASH · NEDEN BÖYLE? / WHY",
           "Güncelleme = yeni sayfa + FTL + invalid",
           "An update = a new page + FTL + an invalid page",
@@ -2082,7 +2233,7 @@ SLIDES = [
 ]
 
 DEMOS = {"disk": demo_disk, "access": demo_access, "sched": demo_scheduling,
-         "flash": demo_flash, "raid": demo_raid, "raidall": demo_raid_all, "fsteps": demo_flash_steps, "io": demo_io,
+         "flash": demo_flash, "raid": demo_raid, "raidall": demo_raid_all, "fsteps": demo_flash_steps, "free": demo_free_space, "io": demo_io,
          "chs": demo_chs}
 
 
@@ -2115,6 +2266,9 @@ def render_deck():
 
     if s.get("video"):
         video_block(s["video"], f"deck{i}")
+
+    for t in s.get("tables", []):
+        st.markdown(t() if callable(t) else t, unsafe_allow_html=True)
 
     if s.get("yt"):
         y = YT[s["yt"]]
