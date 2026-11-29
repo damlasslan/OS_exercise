@@ -358,16 +358,20 @@ def demo_access(key="w11_access"):
             "60 × 1 000 = **60 000 ms**. The disk makes `RPM` turns per minute, so one turn "
             "takes `60 000 ÷ RPM` milliseconds."))
         rows = [
-            (L("1 dakika", "One minute"), "60 s × 1 000", "60 000 ms",
-             L("RPM dakikadaki tur sayısıdır; diğer süreler ms olduğu için dakikayı ms'ye çeviririz.",
-               "RPM counts turns per minute; the other times are in ms, so the minute is written in ms.")),
+            (L("1 dakika", "One minute"), "60 s × 1 000 ms/s", "60 000 ms",
+             L("RPM dakikadaki tur sayısıdır; diğer süreler ms olduğu için dakikayı ms'ye çeviririz. "
+               "Buradaki 1 000, bir saniyedeki milisaniye sayısıdır; track başına sektörle ilgisi yoktur, "
+               "bu yüzden hiçbir ayarla değişmez.",
+               "RPM counts turns per minute; the other times are in ms, so the minute is written in ms. "
+               "This 1 000 is milliseconds per second, not sectors per track, so no setting changes it.")),
             (L("Bir tur", "One revolution"), f"60 000 ÷ {g(rpm)}", f"{rev:.2f} ms",
              L("Bir dakika, o dakikadaki tur sayısına bölünür: disk ne kadar hızlıysa tur o kadar kısa.",
                "The minute is shared by the turns made in it: the faster the disk, the shorter one turn.")),
             (L("Ortalama rotasyon", "Average rotation"), f"{rev:.2f} ÷ 2", f"{rot:.2f} ms",
              L("Aranan sektör bazen hemen gelir, bazen neredeyse tam tur sonra; ortalama yarım tur beklenir.",
                "The wanted sector may arrive at once or almost a full turn later; on average half a turn.")),
-            (L("Bir sektör", "One sector"), f"{g(rev * 1000)} µs ÷ {g(spt)}", f"{sector_us:.2f} µs",
+            (L("Bir sektör", "One sector"), L(f"{g(rev * 1000)} µs ÷ {g(spt)} sektör", f"{g(rev * 1000)} µs ÷ {g(spt)} sectors"),
+             f"{sector_us:.2f} µs",
              L((f"Bir turda track'teki {g(spt)} sektörün hepsi kafanın altından geçer; tur süresi µs'ye "
                   f"çevrilip ({rev:.2f} ms = {g(rev * 1000)} µs) sektör sayısına bölünür."),
                (f"In one turn all {g(spt)} sectors of the track pass under the head; the turn in µs "

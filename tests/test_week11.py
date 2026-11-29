@@ -206,6 +206,11 @@ def test_access_explanations_and_track_warning():
     assert "span 3 tracks" in out
     assert "16 KB = 16 384 bytes ÷ 512 bytes = 32 sectors" in out
     assert "Units:" in out and "1 ms = 1 000 µs" in out
+    at.slider(key="tab1_spt").set_value(3000)
+    at.run()
+    out = text(at)
+    assert "60 s × 1 000 ms/s" in out and "60 000 ms" in out      # a constant, not the sector count
+    assert "8 333 µs ÷ 3 000 sectors" in out and "2.78 µs" in out
     at.slider(key="tab1_n").set_value(1)
     at.run()
     assert "One block: sequential and random are the same" in text(at)
